@@ -1,0 +1,72 @@
+{
+  "type": "object",
+  "properties": {
+    "research_mode": {"type": "string"},
+    "materials_only": {"type": "boolean"},
+    "table_1": {"type": "boolean"},
+    "table_2": {"type": "boolean"},
+    "table_3": {"type": "boolean"},
+    "table_4": {"type": "boolean"},
+    "table_5": {"type": "boolean"},
+    "table_6": {"type": "boolean"},
+    "table_7": {"type": "boolean"},
+    "table_8": {"type": "boolean"},
+    "table_9": {"type": "boolean"},
+    "table_10": {"type": "boolean"},
+
+    "title": {
+      "type": "string"
+    },
+    "subtitle": {
+      "type": "string"
+    },
+    "body_chars": {
+      "type": "integer"
+    },
+    "table_count": {
+      "type": "integer"
+    },
+    "tables_dropped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "reason"
+        ]
+      }
+    },
+    "table_kinds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "table_1",
+    "table_2",
+    "table_3",
+    "table_4",
+    "table_5",
+    "table_6",
+    "table_7",
+    "table_8",
+    "table_9",
+    "table_10",
+    "title",
+    "subtitle",
+    "body_chars",
+    "table_count",
+    "tables_dropped",
+    "table_kinds"
+  ]
+}

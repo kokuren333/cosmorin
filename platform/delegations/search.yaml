@@ -1,0 +1,40 @@
+schema: orch.workflow/1
+id: delegate-search
+title: '@search'
+version: 1
+inputs:
+  instruction: {type: text, required: false, default: ''}
+  query:
+    type: text
+    required: false
+    default: ''
+artifact_types:
+  chat_findings:
+    base: json
+    schema: search-findings.schema.json
+guards:
+  max_wall_minutes: 20
+  max_cloud_calls: 1
+nodes:
+- id: delegate
+  kind: codex-search
+  in:
+    instruction: $inputs.instruction
+    query: $inputs.query
+  out:
+    findings: chat_findings
+  prompt: search.md
+  max_attempts: 1
+  quota: {pool: auto, calls: 1}
+delegation:
+  tool: search
+  role: research
+  payload:
+    instruction: optional
+    attachments: deny
+    context_brief: deny
+    query_from_conversation: true
+  present:
+    chat_style: inline_search
+    followup: answer
+    primary_output: findings

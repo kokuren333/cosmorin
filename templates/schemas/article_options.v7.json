@@ -1,0 +1,71 @@
+{
+  "type": "object",
+  "required": [
+    "length_chars",
+    "max_tracks",
+    "persona_name",
+    "greeting_line",
+    "citation_style",
+    "unverified_policy",
+    "tables",
+    "thumbnail",
+    "thumbnail_title",
+    "instructions"
+  ],
+  "properties": {
+    "length_chars": {
+      "type": "integer"
+    },
+    "max_tracks": {
+      "type": "integer"
+    },
+    "persona_name": {
+      "type": "string"
+    },
+    "greeting_line": {
+      "type": "string"
+    },
+    "citation_style": {
+      "enum": [
+        "refs_end",
+        "numbered",
+        "none"
+      ]
+    },
+    "unverified_policy": {
+      "enum": [
+        "integrate",
+        "omit",
+        "appendix"
+      ]
+    },
+    "tables": {
+      "type": "boolean"
+    },
+    "thumbnail": {
+      "type": "boolean"
+    },
+    "thumbnail_title": {
+      "type": "boolean"
+    },
+    "instructions": {
+      "type": "object",
+      "required": [
+        "greeting",
+        "citation",
+        "unverified"
+      ],
+      "properties": {
+        "greeting": {
+          "type": "string"
+        },
+        "citation": {
+          "type": "string"
+        },
+        "unverified": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

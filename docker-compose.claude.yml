@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+services:
+  cosmorin:
+    volumes:
+      - type: bind
+        source: "${COSMORIN_CLAUDE_DIR:-${HOME}/.claude}"
+        target: /var/lib/cosmorin-cli/.claude
+        bind:
+          create_host_path: false

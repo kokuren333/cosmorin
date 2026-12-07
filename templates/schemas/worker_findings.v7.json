@@ -1,0 +1,142 @@
+{
+  "type": "object",
+  "required": [
+    "claims",
+    "terms",
+    "open_questions"
+  ],
+  "properties": {
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "claim",
+          "detail",
+          "url",
+          "source_title",
+          "accessed_on",
+          "source_kind",
+          "confidence",
+          "question_ids"
+        ],
+        "properties": {
+          "claim": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "source_title": {
+            "type": "string"
+          },
+          "accessed_on": {
+            "type": "string"
+          },
+          "source_kind": {
+            "enum": [
+              "primary",
+              "secondary",
+              "tertiary"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "question_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "terms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "term_id",
+          "term",
+          "definition",
+          "origin",
+          "detail",
+          "url",
+          "source_title",
+          "accessed_on",
+          "status",
+          "queries"
+        ],
+        "properties": {
+          "term_id": {
+            "type": "string"
+          },
+          "term": {
+            "type": "string"
+          },
+          "definition": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "source_title": {
+            "type": "string"
+          },
+          "accessed_on": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "grounded",
+              "ambiguous",
+              "not_found"
+            ]
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "question_id",
+          "reason"
+        ],
+        "properties": {
+          "question_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

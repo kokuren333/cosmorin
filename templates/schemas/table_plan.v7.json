@@ -1,0 +1,67 @@
+{
+  "type": "object",
+  "required": [
+    "notes",
+    "tables"
+  ],
+  "properties": {
+    "notes": {
+      "type": "string"
+    },
+    "tables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "anchor",
+          "kind",
+          "caption",
+          "header",
+          "rows",
+          "reason"
+        ],
+        "properties": {
+          "anchor": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "comparison",
+              "chronology",
+              "spec",
+              "steps",
+              "summary"
+            ]
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "header": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2,
+            "maxItems": 5
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "minItems": 2,
+            "maxItems": 12
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "maxItems": 10
+    }
+  }
+}

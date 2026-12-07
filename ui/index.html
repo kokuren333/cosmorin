@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15233b">
+  <title>Cosmorin ワークスペース</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="login" class="login" hidden>
+    <section class="login-card">
+      <div id="login-mark"></div>
+      <h1>Cosmorin にログイン</h1>
+      <p>アクセストークンを入力してください</p>
+      <form>
+        <label class="sr-only" for="token">アクセストークン</label>
+        <input id="token" type="password" name="token" placeholder="アクセストークン"
+          autocomplete="current-password" aria-describedby="login-error" required>
+        <p id="login-error" role="alert" hidden></p>
+        <button class="primary">続ける</button>
+      </form>
+    </section>
+    <small>Tailnet の中からだけ接続できます</small>
+  </main>
+  <div id="shell" hidden>
+    <div id="drawer-scrim" hidden></div>
+    <aside id="sidebar" aria-label="サイドバー"></aside>
+    <main id="workspace">
+      <header id="topbar"></header>
+      <div id="secret-banner" hidden>シークレット — この機材の外へは何も送りません</div>
+      <div id="page"></div>
+    </main>
+    <aside id="canvas" aria-label="成果物" hidden></aside>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
+  <noscript>Cosmorin を使うには JavaScript を有効にしてください。</noscript>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+services:
+  cosmorin:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -1,0 +1,34 @@
+deictic_hints = ["上の", "これ", "さっきの"]
+delegation_attach_budget_chars = 24000
+
+[profile]
+language = "ja"
+tone = "丁寧・簡潔。断定は根拠があるときだけ"
+citation_policy = "事実の主張には出典を付け、出典のない推測は推測と書く"
+max_chars = 600
+
+[roles]
+conversation = "local-llm:qwen"
+research = "codex:gpt-6-luna"
+writing = "claude-write:sonnet:medium"
+reasoning = "claude-write:sonnet:medium"
+audit = "claude-write:sonnet:high"
+
+[tools.search]
+role = "research"
+[tools.codex]
+role = "research"
+effort = "medium"
+timeout_s = 900
+[tools.codex.present]
+followup = "summary"
+[tools.claude]
+role = "reasoning"
+[tools.write]
+role = "writing"
+[tools.write.model_hints]
+sonnet = "既定（記事・説明文・提案）"
+haiku = "軽い執筆（短文・告知・定型の返信・言い回しの調整）"
+opus = "長く難しい文章"
+[tools.review]
+role = "audit"

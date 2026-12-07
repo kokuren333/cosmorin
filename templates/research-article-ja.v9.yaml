@@ -1,0 +1,591 @@
+schema: orch.workflow/1
+id: research-article-ja
+version: 9
+title: ブログ記事作成
+description: Web 調査または利用者の資料から日本語記事の草稿を作る
+
+inputs:
+  configuration:
+    type: enum
+    values: [auto, basic, recommended, advanced]
+    default: auto
+    ask: true
+    remember: true
+    label: 実行の構成
+    value_labels: {auto: 自動（推奨が使えれば推奨）, basic: ベーシック（頭脳 1 つ）, recommended: 推奨（役割の分担）, advanced: 上級}
+  research_mode:
+    type: enum
+    values: [auto, web, materials]
+    default: auto
+    ask: true
+    remember: true
+    label: 調査の方式
+    value_labels: {auto: 自動, web: Web で調べる, materials: 自分の資料だけを使う}
+  materials: {type: materials, label: 使用する資料（文章・テキストファイル）, ask: true}
+  style: {type: bool, label: 文体パックを使う, ask: true, remember: true}
+  topic:        {type: text, required: true, primary: true, label: テーマ（1〜3 文）}
+  length_chars: {type: int, default: 4000, min: 1500, max: 10000, label: 目安の文字数（本文）, ask: true}
+  persona_name: {type: text, default: kuma, label: 話し手の名前, ask: true, remember: true,
+                 max_length: 32, pattern: "[^\\n\\r\\{\\}]+"}
+  citation_style:
+    type: enum
+    values: [refs_end, numbered, none]
+    default: refs_end
+    label: 出典の書き方
+    value_labels: {refs_end: 末尾に参考URL（本文に番号なし）, numbered: 本文に番号＋末尾に番号つき一覧, none: 一覧なし（本文で出典名だけ）}
+    ask: true
+    remember: true
+  unverified_policy:
+    type: enum
+    values: [integrate, omit, appendix]
+    default: integrate
+    label: 確認できなかった事柄
+    value_labels: {integrate: 本文の中で扱う（章は作らない）, omit: 書かない, appendix: 末尾に短くまとめる}
+    ask: true
+    remember: true
+  tables:       {type: bool, default: true, label: 表を画像で入れる, ask: true, remember: true}
+  thumbnail:    {type: bool, default: true, label: ブログのアイキャッチ 1280×670, ask: true, remember: true}
+  character:    {type: artifact, artifact_type: character-image, label: キャラクター画像, upload: image,
+                 ask: true, remember: true}
+  greeting:     {type: text, default: "こんにちシンギュラリティ、{name}です。", label: '挨拶の文面（{name} が名前になる）',
+                 remember: true, max_length: 80, pattern: "[^\\n\\r\\{\\}]*\\{name\\}[^\\n\\r\\{\\}]*"}
+  thumbnail_title: {type: bool, default: true, label: サムネイル画像にタイトルを描く, ask: true, remember: true}
+  audience:     {type: text, default: "専門外だが関心のある読者", label: 想定読者, remember: true}
+  venue:        {type: enum, values: [note], default: note, label: 掲載先, value_labels: {note: ブログ}}
+  writer:
+    type: worker
+    label: 執筆モデル（推奨・上級）
+    remember: true
+    allowed: &text_brains
+      - {kind: claude-write, model: haiku}
+      - {kind: claude-write, model: sonnet}
+      - {kind: claude-write, model: opus}
+      - {kind: codex-exec, model: gpt-6.2-sol}
+      - {kind: codex-exec, model: gpt-6-luna}
+      - {kind: local-llm}
+      - {kind: openai-api}
+      - {kind: anthropic-api}
+  brain:
+    type: worker
+    label: 使う頭脳（ベーシック）
+    remember: true
+    allowed: *text_brains
+  review_outline: {type: bool, default: false, label: 構成案を確認してから執筆, remember: true}
+
+roles:
+  research: {nodes: [research_terms, research_1, research_2, research_3, followup_terms, followup_claims], needs: web.search, without: materials}
+  planner: {nodes: [plan, outline]}
+  writer: {nodes: [draft, revise]}
+  tables: {nodes: [tables]}
+  image: {nodes: [thumbnail], needs: image.generate}
+
+modules:
+  research_expansion: {nodes: [research_2, research_3, followup_terms]}
+  claim_followup: {nodes: [followup_claims]}
+  style_pack: {input: style}
+  tables: {input: tables, nodes: [tables]}
+  thumbnail: {input: thumbnail, nodes: [character_ref, thumb_prompt, thumbnail, thumb_fit]}
+  outline_review: {input: review_outline, nodes: [approve_outline]}
+
+configurations:
+  basic:
+    label: {ja: ベーシック}
+    single_brain: $inputs.brain
+    modules: &standard_modules {research_expansion: off, claim_followup: off, style_pack: optional, tables: optional, thumbnail: optional, outline_review: optional}
+    module_defaults: &standard_defaults {style_pack: false, tables: false, thumbnail: false}
+    values: {research_slots: 1}
+  recommended:
+    label: {ja: 推奨}
+    brains:
+      research: {kind: codex-search, model: gpt-6-luna}
+      planner: $role.writer
+      writer: $brains.default_writer
+      tables: $role.writer
+      image: {kind: codex-image, model: gpt-6-luna}
+    modules: *standard_modules
+    module_defaults: *standard_defaults
+    values: {research_slots: 1}
+  advanced:
+    label: {ja: 上級}
+    brains:
+      research: {kind: codex-search, model: gpt-6-luna}
+      planner: {kind: local-llm, allowed: [$role.writer]}
+      writer: $brains.default_writer
+      tables: {kind: claude-write, model: sonnet}
+      image: {kind: codex-image, model: gpt-6-luna}
+    modules: {research_expansion: on, claim_followup: on, style_pack: on, tables: optional, thumbnail: optional, outline_review: optional}
+    module_defaults: {tables: true, thumbnail: true}
+    values: {research_slots: 3}
+
+artifact_types:
+  article_options: {base: json, schema: schemas/article_options.v7.json}
+  research_slot:   {base: json, schema: schemas/research_slot.v7.json}
+  research_plan:   {base: json, schema: schemas/research_plan.v7.json}
+  worker_findings: {base: json, schema: schemas/worker_findings.v7.json}
+  findings:        {base: json, schema: schemas/findings.v7.json}
+  findings_digest: {base: json, schema: schemas/findings_digest.v7.json}
+  outline:         {base: json, schema: schemas/outline.v7.json}
+  draft:           {base: markdown}
+  qa_report:       {base: json, schema: schemas/qa_report.v7.json}
+  character-image: {base: png, label: キャラクター画像}
+  character-ref:   {base: png, label: キャラクター（正規化）}
+  thumbnail-raw:   {base: png, label: サムネイルの元画像}
+  note-thumbnail:  {base: png, label: ブログ用サムネイル}
+  thumbnail_meta:  {base: json, schema: schemas/thumbnail_meta.v7.json}
+  thumbnail-copy:  {base: text}
+  article_meta:    {base: json, schema: schemas/article_meta.v9.json}
+  table_images:    {base: zip, label: 表の画像（zip）}
+  table_plan:      {base: json, schema: schemas/table_plan.v7.json}
+  article-table-data: {base: json, label: 表データ, schema: schemas/table_plan.v7.json}
+  article-table-image: {base: png, label: 表の画像}
+
+guards:
+  max_cloud_calls: 18
+  max_wall_minutes: 90
+
+defaults:
+  timeout_s: 600
+  retry: {max: 1, on: [timeout, transient]}
+
+nodes:
+  - id: prepare
+    kind: program
+    in: {topic: $inputs.topic, length_chars: $inputs.length_chars, citation_style: $inputs.citation_style,
+         unverified_policy: $inputs.unverified_policy, persona_name: $inputs.persona_name, greeting: $inputs.greeting,
+         tables: $inputs.tables, thumbnail: $inputs.thumbnail, thumbnail_title: $inputs.thumbnail_title,
+         mode: $inputs._configuration_mode, research_slots: $inputs._configuration_slots}
+    out: {options: article_options, empty_findings: worker_findings, empty_table_plan: table_plan}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_prepare.py"]}
+    timeout_s: 30
+
+  - id: materials_ingest
+    kind: program
+    in: {materials: $inputs.materials, mode: $inputs._configuration_mode}
+    out: {findings: findings}
+    params: {argv: [python3, -I, "{{orch_tools}}/materials_ingest.py"]}
+    timeout_s: 30
+
+  - id: plan
+    worker: $role.planner
+    prompt: prompts/plan.v7.md
+    in: {topic: $inputs.topic, audience: $inputs.audience, venue: $inputs.venue,
+         length_chars: $inputs.length_chars, feedback: $rework_feedback}
+    out: {plan: research_plan}
+    params: {max_tokens: 3072, temperature: 0.3}
+    quota: {pool: auto, calls: 1}
+    retry: {max: 1, on: [timeout, transient, schema_invalid]}
+
+  - id: split
+    kind: program
+    in: {plan: $plan.plan, topic: $inputs.topic, length_chars: $inputs.length_chars, options: $prepare.options}
+    out: {terms: research_slot, slot_1: research_slot, slot_2: research_slot, slot_3: research_slot}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_split.py"]}
+    timeout_s: 30
+
+  - id: research_terms
+    worker: $role.research
+    prompt: prompts/research_terms.v7.md
+    in: {slot: $split.terms, topic: $inputs.topic, feedback: $rework_feedback}
+    out: {findings: worker_findings}
+    passthrough: {findings: $prepare.empty_findings}
+    params: {effort: medium}
+    quota: {pool: codex, calls: 1}
+    timeout_s: 900
+    retry: {max: 1, on: [timeout, transient, schema_invalid]}
+
+  - id: research_1
+    worker: $role.research
+    when: {artifact: $split.slot_1, field: active, equals: true}
+    prompt: prompts/research_track.v7.md
+    in: {slot: $split.slot_1, plan: $plan.plan, topic: $inputs.topic}
+    out: {findings: worker_findings}
+    passthrough: {findings: $prepare.empty_findings}
+    params: {effort: medium}
+    quota: {pool: codex, calls: 1}
+    timeout_s: 900
+    retry: {max: 1, on: [timeout, transient, schema_invalid]}
+
+  - id: research_2
+    worker: $role.research
+    when: {artifact: $split.slot_2, field: active, equals: true}
+    prompt: prompts/research_track.v7.md
+    in: {slot: $split.slot_2, plan: $plan.plan, topic: $inputs.topic}
+    out: {findings: worker_findings}
+    passthrough: {findings: $prepare.empty_findings}
+    params: {effort: medium}
+    quota: {pool: codex, calls: 1}
+    timeout_s: 900
+    retry: {max: 1, on: [timeout, transient, schema_invalid]}
+
+  - id: research_3
+    worker: $role.research
+    when: {artifact: $split.slot_3, field: active, equals: true}
+    prompt: prompts/research_track.v7.md
+    in: {slot: $split.slot_3, plan: $plan.plan, topic: $inputs.topic}
+    out: {findings: worker_findings}
+    passthrough: {findings: $prepare.empty_findings}
+    params: {effort: medium}
+    quota: {pool: codex, calls: 1}
+    timeout_s: 900
+    retry: {max: 1, on: [timeout, transient, schema_invalid]}
+
+
+  - id: merge
+    kind: program
+    in: {plan: $plan.plan, terms: $research_terms.findings, r1: $research_1.findings,
+         r2: $research_2.findings, r3: $research_3.findings, term_sheet: $split.terms,
+         slot_1: $split.slot_1, slot_2: $split.slot_2, slot_3: $split.slot_3, length_chars: $inputs.length_chars}
+    out: {findings: findings, gaps_terms: research_slot, gaps_claims: research_slot}
+    params: {argv: [python3, -I, "{{orch_tools}}/merge_findings.py", --stage, initial]}
+    timeout_s: 60
+
+  - id: followup_terms
+    worker: $role.research
+    when: {artifact: $merge.gaps_terms, field: active, equals: true}
+    prompt: prompts/research_followup.v7.md
+    in: {slot: $merge.gaps_terms, topic: $inputs.topic}
+    out: {findings: worker_findings}
+    passthrough: {findings: $prepare.empty_findings}
+    params: {effort: medium}
+    quota: {pool: codex, calls: 1}
+    timeout_s: 900
+    retry: {max: 1, on: [timeout, transient, schema_invalid]}
+
+  - id: followup_claims
+    worker: $role.research
+    when: {artifact: $merge.gaps_claims, field: active, equals: true}
+    prompt: prompts/research_followup.v7.md
+    in: {slot: $merge.gaps_claims, topic: $inputs.topic}
+    out: {findings: worker_findings}
+    passthrough: {findings: $prepare.empty_findings}
+    params: {effort: medium}
+    quota: {pool: codex, calls: 1}
+    timeout_s: 900
+    retry: {max: 1, on: [timeout, transient, schema_invalid]}
+
+
+  - id: merge_final
+    kind: program
+    in: {plan: $plan.plan, findings: $merge.findings, f1: $followup_terms.findings,
+         f2: $followup_claims.findings, followup_1_slot: $merge.gaps_terms,
+         followup_2_slot: $merge.gaps_claims, options: $prepare.options, materials: $materials_ingest.findings, length_chars: $inputs.length_chars}
+    out: {findings: findings, digest: findings_digest}
+    params: {argv: [python3, -I, "{{orch_tools}}/merge_findings.py", --stage, final]}
+    timeout_s: 60
+
+  - id: outline
+    worker: $role.planner
+    prompt: prompts/outline.v9.md
+    in: {plan: $plan.plan, findings: $merge_final.digest, topic: $inputs.topic, audience: $inputs.audience,
+         length_chars: $inputs.length_chars, venue: $inputs.venue}
+    out: {outline: outline}
+    params: {max_tokens: 4096, temperature: 0.4}
+    quota: {pool: auto, calls: 1}
+    retry: {max: 1, on: [timeout, transient, schema_invalid]}
+
+  - id: approve_outline
+    kind: human-approval
+    when: $inputs.review_outline
+    in: {outline: $outline.outline, findings: $merge_final.digest}
+    out: {outline: outline}
+    passthrough: {outline: $outline.outline}
+
+  - id: budget
+    kind: program
+    in: {outline: $approve_outline.outline, findings: $merge_final.findings, length_chars: $inputs.length_chars}
+    out: {outline: outline}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_budget.py"]}
+    timeout_s: 30
+
+  - id: draft
+    worker: $role.writer
+    prompt: prompts/draft.v9.md
+    in: {topic: $inputs.topic, audience: $inputs.audience, outline: $budget.outline,
+         findings: $merge_final.findings, venue: $inputs.venue, length_chars: $inputs.length_chars,
+         options: $prepare.options, feedback: $rework_feedback}
+    out: {draft: draft}
+    params: {effort: medium, style_pack: $article_style}
+    quota: {pool: auto, calls: 1}
+    timeout_s: 1200
+    retry: {max: 1, on: [timeout, transient]}
+    escalate:
+      - on: [failed]
+        worker: {kind: claude-write, model: opus}
+        approval: required
+
+  - id: check_initial
+    kind: program
+    in: {draft: $draft.draft, findings: $merge_final.findings, length_chars: $inputs.length_chars, options: $prepare.options}
+    out: {report: qa_report}
+    params: {argv: [python3, -I, "{{orch_tools}}/check_article_v7.py"]}
+    timeout_s: 60
+
+  - id: revise
+    worker: $role.writer
+    worker_from: draft
+    when: {artifact: $check_initial.report, field: pass, equals: false}
+    prompt: prompts/revise.v9.md
+    in: {draft: $draft.draft, qa_report: $check_initial.report, findings: $merge_final.findings,
+         length_chars: $inputs.length_chars, options: $prepare.options, topic: $inputs.topic, feedback: $rework_feedback}
+    out: {draft: draft}
+    passthrough: {draft: $draft.draft}
+    params: {effort: medium}
+    quota: {pool: auto, calls: 1}
+    timeout_s: 1200
+    max_attempts: 1
+    retry: {max: 0}
+
+  - id: check
+    kind: program
+    when: {artifact: $check_initial.report, field: pass, equals: false}
+    in: {draft: $revise.draft, findings: $merge_final.findings, length_chars: $inputs.length_chars, options: $prepare.options}
+    out: {report: qa_report}
+    passthrough: {report: $check_initial.report}
+    params: {argv: [python3, -I, "{{orch_tools}}/check_article_v7.py"]}
+    timeout_s: 60
+
+  - id: tables
+    worker: $role.tables
+    when: $inputs.tables
+    after: [check]
+    on_failure: passthrough
+    prompt: prompts/tables.v8.md
+    in: {article: $revise.draft, findings: $merge_final.findings, plan: $plan.plan,
+         options: $prepare.options, feedback: $rework_feedback}
+    out: {plan: table_plan}
+    passthrough: {plan: $prepare.empty_table_plan}
+    params: {effort: medium}
+    quota: {pool: auto, calls: 1}
+    timeout_s: 300
+    retry: {max: 1, on: [timeout, transient, schema_invalid]}
+
+  - id: apply_tables
+    kind: program
+    after: [check]
+    in: {article: $revise.draft, plan: $tables.plan, findings: $merge_final.findings}
+    out: {article: draft, meta: article_meta, images: table_images, data: article-table-data}
+    params:
+      argv: [python3, -I, "{{orch_tools}}/article_blog.py", "{{orch_tools}}/article_tables.py",
+             "{{orch_tools}}/article_images.py", "{{orch_tools}}/check_article_v7.py",
+             "{{orch_font}}/NotoSansCJK-Bold.ttc", "{{orch_font}}/NotoSansCJK-Medium.ttc"]
+    timeout_s: 120
+
+  - id: table_1
+    kind: program
+    optional: true
+    when: {artifact: $apply_tables.meta, field: table_1, equals: true}
+    in: {images: $apply_tables.images}
+    out: {png: article-table-image}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_blog.py", --extract, "1"]}
+    timeout_s: 30
+
+  - id: table_2
+    kind: program
+    optional: true
+    when: {artifact: $apply_tables.meta, field: table_2, equals: true}
+    in: {images: $apply_tables.images}
+    out: {png: article-table-image}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_blog.py", --extract, "2"]}
+    timeout_s: 30
+
+  - id: table_3
+    kind: program
+    optional: true
+    when: {artifact: $apply_tables.meta, field: table_3, equals: true}
+    in: {images: $apply_tables.images}
+    out: {png: article-table-image}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_blog.py", --extract, "3"]}
+    timeout_s: 30
+
+  - id: table_4
+    kind: program
+    optional: true
+    when: {artifact: $apply_tables.meta, field: table_4, equals: true}
+    in: {images: $apply_tables.images}
+    out: {png: article-table-image}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_blog.py", --extract, "4"]}
+    timeout_s: 30
+
+  - id: table_5
+    kind: program
+    optional: true
+    when: {artifact: $apply_tables.meta, field: table_5, equals: true}
+    in: {images: $apply_tables.images}
+    out: {png: article-table-image}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_blog.py", --extract, "5"]}
+    timeout_s: 30
+
+  - id: table_6
+    kind: program
+    optional: true
+    when: {artifact: $apply_tables.meta, field: table_6, equals: true}
+    in: {images: $apply_tables.images}
+    out: {png: article-table-image}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_blog.py", --extract, "6"]}
+    timeout_s: 30
+
+  - id: table_7
+    kind: program
+    optional: true
+    when: {artifact: $apply_tables.meta, field: table_7, equals: true}
+    in: {images: $apply_tables.images}
+    out: {png: article-table-image}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_blog.py", --extract, "7"]}
+    timeout_s: 30
+
+  - id: table_8
+    kind: program
+    optional: true
+    when: {artifact: $apply_tables.meta, field: table_8, equals: true}
+    in: {images: $apply_tables.images}
+    out: {png: article-table-image}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_blog.py", --extract, "8"]}
+    timeout_s: 30
+
+  - id: table_9
+    kind: program
+    optional: true
+    when: {artifact: $apply_tables.meta, field: table_9, equals: true}
+    in: {images: $apply_tables.images}
+    out: {png: article-table-image}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_blog.py", --extract, "9"]}
+    timeout_s: 30
+
+  - id: table_10
+    kind: program
+    optional: true
+    when: {artifact: $apply_tables.meta, field: table_10, equals: true}
+    in: {images: $apply_tables.images}
+    out: {png: article-table-image}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_blog.py", --extract, "10"]}
+    timeout_s: 30
+
+  - id: check_final
+    kind: program
+    in: {draft: $apply_tables.article, findings: $merge_final.findings, length_chars: $inputs.length_chars, options: $prepare.options}
+    out: {report: qa_report}
+    params: {argv: [python3, -I, "{{orch_tools}}/check_article_v7.py", --final, --blog]}
+    timeout_s: 60
+
+  - id: character_ref
+    kind: program
+    optional: true
+    when: $inputs.thumbnail
+    in: {character: $inputs.character}
+    out: {png: character-ref}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_character.py"]}
+    timeout_s: 60
+
+  - id: thumb_prompt
+    kind: program
+    optional: true
+    when: $inputs.thumbnail
+    in: {meta: $apply_tables.meta, title_enabled: $inputs.thumbnail_title}
+    out: {copy: thumbnail-copy}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_thumbnail.py", --prepare-title]}
+    timeout_s: 30
+
+  - id: thumbnail
+    worker: $role.image
+    optional: true
+    when: $inputs.thumbnail
+    prompt: prompts/thumbnail.v7.md
+    in: {copy: $thumb_prompt.copy, topic: $inputs.topic,
+         character: $character_ref.png, feedback: $rework_feedback}
+    out: {raw: thumbnail-raw}
+    params: {effort: low}
+    quota: {pool: auto, calls: 1}
+    timeout_s: 600
+    retry: {max: 1, on: [timeout, transient]}
+
+  - id: thumb_fit
+    kind: program
+    optional: true
+    when: $inputs.thumbnail
+    in: {raw: $thumbnail.raw, character: $character_ref.png}
+    out: {thumbnail: note-thumbnail, meta: thumbnail_meta}
+    params: {argv: [python3, -I, "{{orch_tools}}/article_thumbnail.py"]}
+    timeout_s: 120
+
+discovery:
+  category: 執筆
+  tags: [調査, 記事, サムネイル]
+  aliases: [blog]
+  examples:
+    - text: 地域の図書館の役割を調べて記事の草稿を作る
+      inputs: {topic: 地域の図書館の役割}
+  when_to_use: 公開情報を調べて、参考URL・表・サムネイルつきの読み物記事を作るとき
+  when_not_to_use: 機密情報を扱うとき
+
+outputs:
+  - {from: $apply_tables.article, label: ブログ記事, role: primary}
+  - {from: $check_final.report, label: 品質検査, role: report}
+  - {from: $merge_final.findings, label: 出典, role: sources}
+  - {from: $thumb_fit.thumbnail, label: ブログ用サムネイル, role: thumbnail}
+  - {from: $apply_tables.data, label: 表データ, role: intermediate}
+  - {from: $apply_tables.images, label: 表の画像（zip）, role: intermediate}
+  - {from: $table_1.png, label: 表 1, role: intermediate}
+  - {from: $table_2.png, label: 表 2, role: intermediate}
+  - {from: $table_3.png, label: 表 3, role: intermediate}
+  - {from: $table_4.png, label: 表 4, role: intermediate}
+  - {from: $table_5.png, label: 表 5, role: intermediate}
+  - {from: $table_6.png, label: 表 6, role: intermediate}
+  - {from: $table_7.png, label: 表 7, role: intermediate}
+  - {from: $table_8.png, label: 表 8, role: intermediate}
+  - {from: $table_9.png, label: 表 9, role: intermediate}
+  - {from: $table_10.png, label: 表 10, role: intermediate}
+
+presentation:
+  icon: file-text
+  default_view: canvas
+  phases:
+    - {id: research, label: 調査, nodes: [prepare, materials_ingest, plan, split, research_terms, research_1, research_2, research_3,
+                                         merge, followup_terms, followup_claims, merge_final]}
+    - {id: outline, label: 構成, nodes: [outline, approve_outline, budget]}
+    - {id: writing, label: 執筆と検査, nodes: [draft, check_initial, revise, check]}
+    - {id: finishing, label: 仕上げ, nodes: [tables, apply_tables, table_1, table_2, table_3, table_4, table_5,
+                                          table_6, table_7, table_8, table_9, table_10, check_final,
+                                          character_ref, thumb_prompt, thumbnail, thumb_fit]}
+  node_labels: {prepare: 設定の確認, materials_ingest: 利用者の資料, split: 調査の割り振り, research_terms: 用語の確認, research_1: 調査 1,
+                research_2: 調査 2, research_3: 調査 3, merge: 調査の統合, followup_terms: 用語の追加調査,
+                followup_claims: 追加調査, merge_final: 調査のまとめ,
+                approve_outline: 構成案の確認, budget: 字数の配分, draft: 執筆, revise: 推敲,
+                tables: 表の提案, apply_tables: 表画像の挿入,
+                table_1: 表 1, table_2: 表 2, table_3: 表 3, table_4: 表 4, table_5: 表 5,
+                table_6: 表 6, table_7: 表 7, table_8: 表 8, table_9: 表 9, table_10: 表 10, check_final: 最終検査,
+                character_ref: キャラクターの準備, thumb_prompt: サムネイルの文面, thumbnail: サムネイルの生成, thumb_fit: サムネイルの仕上げ}
+  result:
+    badges:
+      - {from: $apply_tables.meta, field: materials_only, true_label: Web 調査なし（利用者の資料）, false_label: Web 調査}
+      - {from: $check_final.report, field: pass, true_label: QA 合格, false_label: 要確認, count_field: issues}
+      - {from: $check_final.report, kind: ratio, field: body_chars, of: target_chars, label: 本文}
+      - {from: $apply_tables.meta, kind: count, field: table_count, label: 表}
+      - {from: $check_final.report, kind: count, field: unresolved_core, label: 未解決}
+
+policy:
+  capabilities: [llm.local, web.search, llm.cloud, exec.sandbox, exec.l1, human.approval, image.generate]
+  egress: [openai, anthropic]
+  budget_note: 最大18回のクラウド呼び出し（Luna 2〜6、執筆 1〜2、表 1、画像 1。再試行を含む上限）
+
+revision:
+  strategies: [rerun_from_node, edit_artifact, regenerate]
+  feedback_propagation: downstream
+  rerunnable_nodes: [plan, research_terms, outline, approve_outline, budget, draft, revise, tables, apply_tables, thumb_prompt, thumbnail, thumb_fit]
+  overridable_inputs: [topic, audience, venue, length_chars, review_outline, persona_name, greeting,
+                       citation_style, unverified_policy, tables, thumbnail, thumbnail_title, character]
+
+testing:
+  fixtures:
+    - name: 既定（偽のアダプタ）
+      inputs: {topic: 地域の図書館}
+      fake: true
+      expect: {state: succeeded}
+    - name: サムネイルの失敗でも完成
+      inputs: {topic: 地域の図書館}
+      fake: {thumbnail: {error: failed}}
+      expect: {state: succeeded}
+  quality:
+    - {output: $apply_tables.article, check: check_article_v7.py}
+
+compatibility:
+  requires: {loader: 5, adapter_protocol: orch.adapter/1}

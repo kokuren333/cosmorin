@@ -1,0 +1,24 @@
+[[template]]
+id = "delegate-claude"
+version = 1
+definition_sha = "4b702885caf8cf39cb3518f092b78d385de24443a3eb1a167bca5ea3a6fbadec"
+
+[[template]]
+id = "delegate-codex"
+version = 1
+definition_sha = "06e372f77e5381827d262a453fd894a27b5789044087d5e7854b4196cfbee11f"
+
+[[template]]
+id = "delegate-review"
+version = 1
+definition_sha = "49f341dcf8066a5da6b7e18925dce201dec60b65733d908b119e5e9579e5bea6"
+
+[[template]]
+id = "delegate-search"
+version = 1
+definition_sha = "53357d9fd5f7665b2dfe0b731eb4babffd439dad5421266456f8e6b7260c0655"
+
+[[template]]
+id = "delegate-write"
+version = 1
+definition_sha = "43a9610f1a2e1dd3d4d44369316f55869dee857410296366cb8099874f0a616f"

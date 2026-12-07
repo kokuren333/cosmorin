@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+
+app_dir=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)
+command_name=${0##*/}
+exec "$app_dir/$command_name" --profile public --config "$app_dir/config/local.toml" "$@"

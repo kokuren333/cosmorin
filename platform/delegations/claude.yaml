@@ -1,0 +1,48 @@
+schema: orch.workflow/1
+id: delegate-claude
+title: '@claude'
+version: 1
+inputs:
+  instruction:
+    type: text
+    required: false
+    default: ''
+  attachments:
+    type: text
+    required: false
+    default: ''
+  context_brief:
+    type: text
+    required: false
+    default: ''
+artifact_types:
+  answer:
+    base: markdown
+guards:
+  max_wall_minutes: 20
+  max_cloud_calls: 1
+nodes:
+- id: delegate
+  kind: claude-write
+  params: {model: sonnet}
+  in:
+    instruction: $inputs.instruction
+    attachments: $inputs.attachments
+    context_brief: $inputs.context_brief
+  out:
+    answer: answer
+  prompt: claude.md
+  max_attempts: 1
+  quota: {pool: auto, calls: 1}
+delegation:
+  tool: claude
+  role: reasoning
+  payload:
+    instruction: required
+    attachments: allow
+    context_brief: allow
+    query_from_conversation: false
+  present:
+    chat_style: card
+    followup: none
+    primary_output: answer

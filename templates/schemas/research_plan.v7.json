@@ -1,0 +1,117 @@
+{
+  "type": "object",
+  "required": [
+    "reader_question",
+    "article_type",
+    "angle",
+    "payoff",
+    "avoid",
+    "key_terms",
+    "tracks"
+  ],
+  "properties": {
+    "reader_question": {
+      "type": "string"
+    },
+    "article_type": {
+      "enum": [
+        "解説",
+        "考察",
+        "ハウツー",
+        "比較",
+        "論考"
+      ]
+    },
+    "angle": {
+      "type": "string"
+    },
+    "payoff": {
+      "type": "string"
+    },
+    "avoid": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hypothesis": {
+      "type": "string"
+    },
+    "key_terms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "term",
+          "kind",
+          "in_topic"
+        ],
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "coined",
+              "slang",
+              "proper_noun",
+              "technical",
+              "general"
+            ]
+          },
+          "in_topic": {
+            "type": "boolean"
+          }
+        }
+      },
+      "maxItems": 8
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "focus",
+          "priority",
+          "questions"
+        ],
+        "properties": {
+          "focus": {
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "core",
+              "support"
+            ]
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "text",
+                "priority"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "priority": {
+                  "enum": [
+                    "core",
+                    "support"
+                  ]
+                }
+              }
+            },
+            "minItems": 1,
+            "maxItems": 3
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 4
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "properties": {
+    "width": {
+      "type": "integer"
+    },
+    "height": {
+      "type": "integer"
+    },
+    "raw_width": {
+      "type": "integer"
+    },
+    "raw_height": {
+      "type": "integer"
+    },
+    "crop": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "integer"
+      }
+    },
+    "character_sha256": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "width",
+    "height",
+    "raw_width",
+    "raw_height",
+    "crop",
+    "character_sha256"
+  ]
+}

@@ -1,0 +1,5 @@
+# One named Python regular expression per line. Logs retain only the name.
+tailscale_hostname = (?i)(?<![\w.-])(?:[a-z0-9-]+\.)+ts\.net\b
+home_path = (?<![\w/])/(?:home|Users)/[^/\s]+
+email_address = (?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b
+credential_marker = (?i)\b(?:sk-(?:ant-|proj-)?[a-z0-9_-]{16,}|gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|bearer\s+[a-z0-9_.-]{16,})\b

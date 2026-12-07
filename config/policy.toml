@@ -1,0 +1,15 @@
+chat_mode_floor = "auto"
+router_stage = 0
+approval_ttl_hours = 24
+approval_required = ["escalation", "budget", "workflow_activation", "publish", "deploy", "irreversible"]
+
+[egress.approval]
+auto = ["screen_review", "budget", "private_taint"]
+manual = ["screen_review", "budget", "private_taint", "attachments", "context_brief", "review_target"]
+floor = ["screen_review", "budget", "private_taint"]
+egress_approval_ttl_minutes = 30
+
+[gateway]
+secret_scopes = ["local-host"]
+gpu_codec_allowed = false
+gpu_compute_allowed = false

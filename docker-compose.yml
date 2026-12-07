@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+services:
+  cosmorin:
+    build:
+      context: .
+      args:
+        APP_UID: "${COSMORIN_UID:-1000}"
+        APP_GID: "${COSMORIN_GID:-1000}"
+    init: true
+    environment:
+      COSMORIN_DOCKER_BIND: "0.0.0.0"
+      COSMORIN_DOCKER_PORT: "8000"
+    ports:
+      - "127.0.0.1:${COSMORIN_PORT:-8000}:8000"
+    volumes:
+      - type: bind
+        source: ./config
+        target: /opt/cosmorin/config
+        bind:
+          create_host_path: false
+      - type: volume
+        source: cosmorin-data
+        target: /opt/cosmorin/data
+
+volumes:
+  cosmorin-data:

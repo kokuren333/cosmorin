@@ -1,0 +1,230 @@
+schema = "cosmorin.profile/1"
+id = "public"
+edition = "public"
+description = "Cosmorin public clean-room milestone"
+
+[components]
+chat = true
+brain_selector = true
+workflows = true
+packs = false
+gateway = false
+egress_policy = true
+secret_mode = true
+delegation = ["search", "write", "review", "codex", "claude"]
+router = false
+production_storage = false
+sprite = false
+smm = false
+usage_readers = []
+
+[feature_flags]
+"router.mode" = "off"
+"debug.capture_reasoning" = false
+"secret.requires_local_brain" = true
+"styles.file_egress" = false
+"brains.presets" = ["claude-cli", "codex-cli", "agy-cli", "openai-compatible-local", "openai-api", "anthropic-api"]
+
+[workflows]
+bundled_packs = []
+platform = ["delegate-search", "delegate-write", "delegate-review", "delegate-codex", "delegate-claude"]
+templates_dir = true
+
+[defaults]
+"server.strata_model" = "local"
+"ui.default_chat_mode" = "manual"
+"providers.default" = "cli:auto"
+"brains.default_writer" = { kind = "claude-write", model = "sonnet" }
+"persona_name" = "kuma"
+"greeting" = "こんにちシンギュラリティ、{name}です。"
+"article.style_pack" = "starter@1"
+"workflow_configurations" = { "research-article-ja" = "auto" }
+
+[data_exclusions]
+forbid_paths = ["production.mount"]
+forbid_imports = true
+
+[snapshot]
+include = [
+    "libexec/orch-l1",
+    "orch_core/workflow_configurations.py",
+    "orch_core/workflow_brain.py",
+    "orch_core/doctor.py",
+    "platform/brain-kinds.toml",
+    "docs/workflows/blog-article.md",
+    "styles/starter/v1/exemplars/01-opening.md",
+    "styles/starter/v1/pack.yaml",
+    "styles/starter/v1/style.md",
+    "templates/prompts/draft.v9.md",
+    "templates/prompts/outline.v9.md",
+    "templates/prompts/plan.v7.md",
+    "templates/prompts/research_followup.v7.md",
+    "templates/prompts/research_terms.v7.md",
+    "templates/prompts/research_track.v7.md",
+    "templates/prompts/revise.v9.md",
+    "templates/prompts/tables.v8.md",
+    "templates/prompts/thumbnail.v7.md",
+    "templates/research-article-ja.v9.yaml",
+    "templates/schemas/article_meta.v9.json",
+    "templates/schemas/article_options.v7.json",
+    "templates/schemas/findings.v7.json",
+    "templates/schemas/findings_digest.v7.json",
+    "templates/schemas/outline.v7.json",
+    "templates/schemas/qa_report.v7.json",
+    "templates/schemas/research_plan.v7.json",
+    "templates/schemas/research_slot.v7.json",
+    "templates/schemas/table_plan.v7.json",
+    "templates/schemas/thumbnail_meta.v7.json",
+    "templates/schemas/worker_findings.v7.json",
+    "tools/article_blog.py",
+    "tools/article_budget.py",
+    "tools/article_character.py",
+    "tools/article_images.py",
+    "tools/article_prepare.py",
+    "tools/article_split.py",
+    "tools/article_tables.py",
+    "tools/article_thumbnail.py",
+    "tools/check_article_v7.py",
+    "tools/materials_ingest.py",
+    "tools/merge_findings.py",
+    ".gitignore",
+    ".dockerignore",
+    "Dockerfile",
+    "LICENSE",
+    "README.md",
+    "config/delegation.toml",
+    "config/egress-deny.txt",
+    "config/egress-review.txt",
+    "config/orch.toml",
+    "config/policy.toml",
+    "config/quota.yaml",
+    "docker-compose.yml",
+    "docker-compose.claude.yml",
+    "docker-compose.codex.yml",
+    "docker-compose.local-llm.yml",
+    "docker/orch-command",
+    "docs/docker.md",
+    "orch",
+    "orch-adapter",
+    "orch_core/__init__.py",
+    "orch_core/adapter.py",
+    "orch_core/article_style.py",
+    "orch_core/artifacts.py",
+    "orch_core/assets.py",
+    "orch_core/brain_cli.py",
+    "orch_core/brain_profiles.py",
+    "orch_core/brain_usage.py",
+    "orch_core/chat.py",
+    "orch_core/chat_brain.py",
+    "orch_core/chat_output.py",
+    "orch_core/cli.py",
+    "orch_core/config.py",
+    "orch_core/delegation.py",
+    "orch_core/egress.py",
+    "orch_core/engine_power.py",
+    "orch_core/fake.py",
+    "orch_core/gateway.py",
+    "orch_core/http_api.py",
+    "orch_core/job_contract.py",
+    "orch_core/modes.py",
+    "orch_core/observability.py",
+    "orch_core/platform.py",
+    "orch_core/production.py",
+    "orch_core/profile.py",
+    "orch_core/program_offline.py",
+    "orch_core/providers.py",
+    "orch_core/quota.py",
+    "orch_core/reasoning.py",
+    "orch_core/references.py",
+    "orch_core/registry.py",
+    "orch_core/router/__init__.py",
+    "orch_core/router/audit.py",
+    "orch_core/router/capabilities.py",
+    "orch_core/router/classifier.py",
+    "orch_core/router/context.py",
+    "orch_core/router/eval_run.py",
+    "orch_core/router/eval_safety.py",
+    "orch_core/router/evaluation.py",
+    "orch_core/router/guard.py",
+    "orch_core/router/policy.py",
+    "orch_core/router/prompt.py",
+    "orch_core/router/service.py",
+    "orch_core/router/settings.py",
+    "orch_core/router/types.py",
+    "orch_core/runner.py",
+    "orch_core/runner_http.py",
+    "orch_core/schema.py",
+    "orch_core/store.py",
+    "orch_core/subscriptions.py",
+    "orch_core/template.py",
+    "orch_core/worker_adapter.py",
+    "orch_core/workflow_contract.py",
+    "orch_core/workflow_defaults.py",
+    "orchd",
+    "platform/delegations/MANIFEST.toml",
+    "platform/delegations/claude.md",
+    "platform/delegations/claude.yaml",
+    "platform/delegations/codex.md",
+    "platform/delegations/codex.yaml",
+    "platform/delegations/findings.schema.json",
+    "platform/delegations/review.md",
+    "platform/delegations/review.schema.json",
+    "platform/delegations/review.yaml",
+    "platform/delegations/search-findings.schema.json",
+    "platform/delegations/search.md",
+    "platform/delegations/search.yaml",
+    "platform/delegations/write.md",
+    "platform/delegations/write.yaml",
+    "profiles/public.profile.toml",
+    "pyproject.toml",
+    "templates/prompts/chat/search.md",
+    "ui/app.js",
+    "ui/index.html",
+    "ui/lib/api.js",
+    "ui/lib/brains.js",
+    "ui/lib/chips.js",
+    "ui/lib/config.js",
+    "ui/lib/delegation.js",
+    "ui/lib/dom.js",
+    "ui/lib/icons.js",
+    "ui/lib/links.js",
+    "ui/lib/run-card.js",
+    "ui/lib/trace.js",
+    "ui/lib/turns.js",
+    "ui/lib/workflows.js",
+    "ui/manifest.webmanifest",
+    "ui/pages/artifacts.js",
+    "ui/pages/chat.js",
+    "ui/pages/launch.js",
+    "ui/pages/runs.js",
+    "ui/panels/approval.js",
+    "ui/panels/log.js",
+    "ui/panels/manifest.json",
+    "ui/panels/nodes.js",
+    "ui/panels/usage.js",
+    "ui/renderers/json.js",
+    "ui/renderers/markdown.js",
+    "ui/renderers/registry.js",
+    "ui/renderers/text.js",
+    "ui/styles.css",
+    "ui/sw.js",
+]
+exclude = [
+    "orch_core/sprite_component.py",
+    "orch_core/sprite_draw.py",
+    "profiles/dev.profile.toml",
+    "ui/apple-touch-icon.png",
+    "ui/icon-192.png",
+    "ui/icon-maskable.png",
+    "ui/icon.png",
+]
+
+[snapshot.transforms]
+".gitignore" = "public-ignore"
+"LICENSE" = "apache-license"
+"README.md" = "public-readme"
+"config/orch.toml" = "public-config"
+"config/policy.toml" = "public-policy"
+"profiles/public.profile.toml" = "public-profile"
+"pyproject.toml" = "public-metadata"
+"ui/sw.js" = "public-precache"

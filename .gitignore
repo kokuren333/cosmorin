@@ -1,0 +1,8 @@
+.venv/
+.uv-cache/
+__pycache__/
+.pytest_cache/
+.test-tmp/
+/data/
+/config/local.toml
+*.cosmopack

@@ -1,0 +1,9 @@
+pools:
+  local:         {concurrency: 1}
+  codex:         {concurrency: 3}
+  claude-haiku:  {concurrency: 2}
+  claude-sonnet: {concurrency: 2}
+  claude-opus:   {concurrency: 1}
+  codex-sol:     {concurrency: 1}
+on_provider_limit: queue
+delegation: {per_turn: 1, daily_calls: 40}

@@ -1,0 +1,4 @@
+active: true
+version: 1
+budget_chars: 3000
+files: [style.md, exemplars/01-opening.md]

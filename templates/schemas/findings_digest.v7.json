@@ -1,0 +1,175 @@
+{
+  "type": "object",
+  "required": [
+    "claims",
+    "terms",
+    "unresolved",
+    "coverage"
+  ],
+  "properties": {
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "claim",
+          "url",
+          "source_title",
+          "resolution",
+          "question_ids"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "claim": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "source_title": {
+            "type": "string"
+          },
+          "resolution": {
+            "enum": [
+              "verified",
+              "single_source",
+              "unresolved"
+            ]
+          },
+          "question_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "terms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "term",
+          "status",
+          "definition"
+        ],
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "grounded",
+              "ambiguous",
+              "not_found"
+            ]
+          },
+          "definition": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "importance",
+          "action",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "term",
+              "claim",
+              "question"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "importance": {
+            "enum": [
+              "core",
+              "support"
+            ]
+          },
+          "action": {
+            "enum": [
+              "omit",
+              "hedge",
+              "inference",
+              "label_only"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "questions",
+        "key_terms_total",
+        "key_terms_grounded"
+      ],
+      "properties": {
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "text",
+              "priority",
+              "claims"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "priority": {
+                "enum": [
+                  "core",
+                  "support"
+                ]
+              },
+              "claims": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "key_terms_total": {
+          "type": "integer"
+        },
+        "key_terms_grounded": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "type": "object",
+  "required": [
+    "title_candidates",
+    "hook",
+    "hook_source",
+    "article_type",
+    "sections"
+  ],
+  "properties": {
+    "title_candidates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "hook": {
+      "type": "string"
+    },
+    "hook_source": {
+      "type": "string"
+    },
+    "article_type": {
+      "enum": [
+        "解説",
+        "考察",
+        "ハウツー",
+        "比較",
+        "論考"
+      ]
+    },
+    "angle": {
+      "type": "string"
+    },
+    "budget_notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "heading",
+          "role",
+          "claim",
+          "sources",
+          "length_chars"
+        ],
+        "properties": {
+          "heading": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "hook",
+              "core",
+              "example",
+              "counterpoint",
+              "payoff",
+              "step"
+            ]
+          },
+          "claim": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "length_chars": {
+            "type": "integer"
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

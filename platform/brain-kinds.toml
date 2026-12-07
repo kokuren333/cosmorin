@@ -1,0 +1,24 @@
+[claude-write]
+preset = "claude-cli"
+executable = "claude"
+
+[codex-exec]
+preset = "codex-cli"
+executable = "codex"
+web = "codex-search"
+image = "codex-image"
+
+[local-llm]
+preset = "openai-compatible-local"
+
+[openai-api]
+preset = "openai-api"
+
+[anthropic-api]
+preset = "anthropic-api"
+
+[codex-search]
+executable = "codex"
+
+[codex-image]
+executable = "codex"

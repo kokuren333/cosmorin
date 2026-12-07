@@ -1,0 +1,43 @@
+[paths]
+data = "../data"
+templates = "../templates"
+styles = "../styles"
+quota = "quota.yaml"
+orch_tools = "../tools"
+l1 = "../libexec/orch-l1"
+egress_deny = "egress-deny.txt"
+model_state_file = "../data/model-state.json"
+model_profiles_file = "../data/model-profiles.json"
+
+[runner]
+concurrency = 1
+tick_s = 1.0
+terminate_grace_s = 10.0
+default_timeout_s = 600
+provider_retry_s = 60.0
+
+[server]
+host = "127.0.0.1"
+port = 0
+strata_url = "http://127.0.0.1:8080/v1"
+strata_model = "local"
+generation_cap = 16384
+
+[auth]
+token = ""
+
+[ui]
+default_chat_mode = "manual"
+
+[providers]
+default = "cli:auto"
+
+[debug]
+capture_reasoning = false
+
+[adapter_env]
+path = "~/.local/bin:/usr/local/bin:/usr/bin:/bin"
+lang = "C.UTF-8"
+
+[router]
+mode = "off"

@@ -1,0 +1,141 @@
+{
+  "type": "object",
+  "required": [
+    "pass",
+    "issues",
+    "warnings",
+    "body_chars",
+    "char_count",
+    "target_chars",
+    "min_chars",
+    "max_chars",
+    "marker_count",
+    "table_count",
+    "unresolved_core",
+    "hedge_count",
+    "code_chars",
+    "code_numbers_unchecked",
+    "length_ratio",
+    "reference_urls",
+    "cited_urls",
+    "ungrounded_numbers",
+    "greeting_ok",
+    "term_issues",
+    "citation_style",
+    "unverified_policy"
+  ],
+  "properties": {
+    "pass": {
+      "type": "boolean"
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "body_chars": {
+      "type": "integer"
+    },
+    "char_count": {
+      "type": "integer"
+    },
+    "target_chars": {
+      "type": "integer"
+    },
+    "min_chars": {
+      "type": "integer"
+    },
+    "max_chars": {
+      "type": "integer"
+    },
+    "marker_count": {
+      "type": "integer"
+    },
+    "table_count": {
+      "type": "integer"
+    },
+    "unresolved_core": {
+      "type": "integer"
+    },
+    "hedge_count": {
+      "type": "integer"
+    },
+    "code_chars": {
+      "type": "integer"
+    },
+    "code_numbers_unchecked": {
+      "type": "integer"
+    },
+    "length_ratio": {
+      "type": "number"
+    },
+    "reference_urls": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cited_urls": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ungrounded_numbers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "text",
+          "paragraph"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "paragraph": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "greeting_ok": {
+      "type": "boolean"
+    },
+    "term_issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "term",
+          "rule",
+          "sentence"
+        ],
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "citation_style": {
+      "type": "string"
+    },
+    "unverified_policy": {
+      "type": "string"
+    }
+  }
+}

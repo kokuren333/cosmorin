@@ -1,0 +1,66 @@
+{
+  "type": "object",
+  "required": [
+    "active",
+    "slot",
+    "kind",
+    "focus",
+    "items"
+  ],
+  "properties": {
+    "active": {
+      "type": "boolean"
+    },
+    "slot": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "terms",
+        "track",
+        "followup_terms",
+        "followup_claims"
+      ]
+    },
+    "focus": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "priority"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "core",
+              "support"
+            ]
+          },
+          "in_topic": {
+            "type": "boolean"
+          },
+          "term": {
+            "type": "string"
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
