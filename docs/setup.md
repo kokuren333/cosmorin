@@ -38,9 +38,9 @@ Cosmorin 自身は文章を作りません。回答や記事を作るのは、�
 
 | 環境 | 入れ方 |
 |---|---|
-| Linux | Docker でも、直接でも入れられます（Linux が基準の環境です。Docker の L1 はホストの設定によります） |
+| Linux | Docker とネイティブのどちらでも WASI の補助プログラムを使えます |
 | Windows | WSL2 の中の Linux に入れるか、Docker Desktop（WSL2 バックエンド）を使います。Windows に直接入れる版はありません |
-| macOS | Docker Desktop for Mac を使う Docker 版をおすすめします。同梱のブログ記事ワークフローは、補助プログラムを隔離して動かす仕組み（L1）が必要なため、Docker 版でだけ動きます |
+| macOS | Docker とネイティブのどちらでも WASI の補助プログラムを使えます |
 
 ---
 
@@ -110,12 +110,12 @@ Docker を使わない方法です。Linux（WSL2 を含む）で使えます。
 |---|---|
 | Python 3.11 以上 | Cosmorin 本体 |
 | `git` | 入手 |
-| `bubblewrap`（`bwrap`） | ワークフローの補助プログラムを隔離して動かす（L1）。チャットだけなら不要 |
+| Wasmtime と同梱の WASI 資産 | ワークフローの補助プログラムを隔離して実行する |
 
 Debian / Ubuntu 系なら、次で揃います。
 
 ```sh
-sudo apt install python3 python3-venv git bubblewrap fonts-dejavu-core
+sudo apt install python3 python3-venv git
 ```
 
 ### 3.2 起動まで
@@ -124,7 +124,9 @@ sudo apt install python3 python3-venv git bubblewrap fonts-dejavu-core
 # このリポジトリをダウンロードまたは clone し、そのルートで実行
 python3 -m venv .venv
 . .venv/bin/activate
-pip install "PyYAML>=6,<7" Pillow
+pip install "PyYAML>=6,<7"
+pip install --require-hashes -r third_party/wasm/requirements.txt
+python3 scripts/fetch_wasi_runtime.py --verify
 (umask 077; cp -n config/orch.toml config/local.toml)
 ```
 
@@ -299,7 +301,7 @@ docker compose exec cosmorin orch doctor
 | `llm.local` | ローカルの頭脳で文章を作れる | [4.4](#44-ローカルの頭脳openai-互換の推論サーバー) の推論サーバーに届く |
 | `web.search` | Web を検索できる | Codex CLI が入っていてログイン済み |
 | `image.generate` | 画像を作れる | 画像の生成に使える CLI（Codex）がある |
-| `exec.l1` | 補助プログラムを隔離して動かせる（L1） | `bwrap` が入っていて、起動時の試験に通る |
+| `exec.l1` | 補助プログラムを隔離して動かせる（L1） | 固定版 Wasmtime、資産の SHA-256、試験用プログラムの起動、AOT キャッシュを確認 |
 
 ### 5.2 結果の読み方
 
@@ -316,8 +318,7 @@ docker compose exec cosmorin orch doctor
 
 | 種類 | 例 |
 |---|---|
-| 準備（setup） | 「CLI を入れて本人でログインする」「`bwrap` を入れる」 |
-| 別の環境（route） | 「Docker 版で利用可」 |
+| 準備（setup） | 「CLI を入れて本人でログインする」「WASI の資産を検証する」 |
 | 頭脳の切替え（brain） | 「執筆の頭脳を Codex に切り替える」 |
 | 構成の切替え（configuration） | 「ベーシックなら今すぐ使えます」 |
 | 調査の方式（research_mode） | 「自分の資料を使う方式に切り替える」 |
@@ -330,8 +331,7 @@ Cosmorin は「隔離をやめて動かす」「制限を緩める」という�
 |---|---|---|
 | `E_CAP_WRITER_NOT_READY` | 執筆の頭脳の CLI がない、またはログインしていない | [4.2](#42-cli-型の頭脳を使えるようにする)。または執筆の頭脳を切り替える（[brains.md](brains.md)） |
 | `E_CAP_LLM_LOCAL_MISSING` | ローカルの頭脳が未設定か、推論サーバーに届かない | [4.4](#44-ローカルの頭脳openai-互換の推論サーバー) |
-| `E_CAP_L1_PROBE_FAILED` | L1 の試験に失敗した（`bwrap` がない、ユーザー名前空間が使えない など。失敗した項目が出ます） | `bwrap` とユーザー名前空間を使える環境か確認する。Docker でも同じ試験が走ります |
-| `E_CAP_ROUTE_NO_L1` | macOS のネイティブ版には L1 がない | Docker 版を使う |
+| `E_CAP_L1_PROBE_FAILED` | WASI の試験に失敗した | `python3 scripts/fetch_wasi_runtime.py --verify` を実行し、固定版 Wasmtime と資産を確認する |
 | `E_RESEARCH_NO_WEB` | 「Web で調べる」を選んだが、選んだ頭脳では検索できない | 資料の方式にする、推奨の構成にする、Codex CLI を用意する（[workflows/blog-article.md](workflows/blog-article.md)） |
 | `E_RESEARCH_NEEDS_MATERIALS` | 資料の方式なのに資料が 0 件 | 資料を添える（[workflows/blog-article.md](workflows/blog-article.md)） |
 | `E_ROUTE_UNSUPPORTED_OS` | Windows に直接、または WSL1 で起動した | WSL2 か Docker Desktop を使う |

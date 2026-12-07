@@ -4,7 +4,6 @@
 import re
 import subprocess
 import shutil
-import sys
 import tomllib
 from pathlib import Path
 from functools import lru_cache
@@ -219,8 +218,9 @@ def available(config, worker, mode, *, fake=False):
 
 
 def available_programs(config):
-    return config is None or (sys.platform == "linux" and bool(shutil.which("bwrap", path=config.adapter_path))
-                              and config.l1.is_file() and bool(shutil.which(str(config.l1))))
+    from .l1_wasm import python_ready
+
+    return config is None or python_ready()
 
 
 def assignment(workflow, name, values, config, mode, *, fake=False, worker_ready=None):

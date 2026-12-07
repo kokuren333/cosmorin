@@ -114,8 +114,4 @@ On the host, run `tailscale serve --bg 8000` using the published port you chose.
 Open the HTTPS URL it reports from your phone on the same tailnet, and sign in
 with the Cosmorin token.
 
-The bundled article workflow uses bubblewrap for offline helpers. Check the
-L1 result in `orch doctor` to see whether your Docker environment permits the
-required namespaces. On the Linux Docker configuration exercised for this
-snapshot, doctor reports `E_CAP_L1_PROBE_FAILED` and program-backed workflows
-stop before execution.
+The bundled article workflow runs its helpers in a dedicated Wasmtime process. Use `orch doctor` to check the bundled WASI assets and launch probe.

@@ -13,7 +13,6 @@ import socket
 import sqlite3
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 from time import monotonic
 from urllib.parse import urlsplit
 
@@ -26,6 +25,7 @@ from .registry import Registry, SOURCE_NAME
 from .schema import Invalid, encode
 from .store import STATE_DB
 from .template import load_workflow
+from .wasm_doctor import check_wasm
 
 
 BLOG = "research-article-ja"
@@ -158,22 +158,6 @@ def api_check(profile, config):
         return check(name, "warn", "API キーの参照先が設定されていません。", code="E_API_CREDENTIAL_UNSET",
                      action="設定 → 頭脳でキー環境変数かキーファイルを指定してください。")
     return check(name, "ok", "API 設定とキーの参照先を確認しました。" if credential else "キーなしのループバック API です。")
-
-
-def l1_check(config, route):
-    name = "exec.l1"
-    if route not in {"linux", "wsl2", "docker"}:
-        return check(name, "warn", "この環境では L1 を使用できません。", code="E_CAP_ROUTE_NO_L1",
-                     action="Docker 版を使用してください。", state="unavailable_here")
-    if tiers.available_programs(config):
-        try:
-            with TemporaryDirectory(prefix="orch-doctor-") as scratch:
-                if run_probe([str(config.l1), scratch, "--", "true"], config, cwd=scratch) == 0:
-                    return check(name, "ok", "L1 内で起動試験が成功しました。")
-        except OSError:
-            pass
-    return check(name, "warn", "L1 ランチャーまたは起動試験を確認できません。", code="E_CAP_L1_PROBE_FAILED",
-                 action="[paths].l1、bwrap、ユーザー名前空間の利用可否を確認してください。", state="needs_setup")
 
 
 def read_blog(config, *, db=None):
@@ -337,7 +321,7 @@ def diagnose(config_path, profile, data, *, config=None, listening_port=None, bl
     checks.extend((data_check(config.data), port_check(config, listening_port)))
     local = local_check(config)
     cli = cli_checks(config)
-    l1 = l1_check(config, route)
+    l1 = check_wasm()
     checks.extend((local, *cli.values(), l1))
     if catalog:
         checks.extend(api_check(item, config) for item in catalog.configured.values() if item.type == "api")

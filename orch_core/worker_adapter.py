@@ -2,15 +2,14 @@
 """Implementation of the orch.adapter/1 stdin/stdout boundary."""
 
 import argparse
-from hashlib import sha256
 import os
 from pathlib import Path
 import re
 import shutil
 import signal
 import stat
-import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from threading import Thread
 from time import monotonic, sleep
 
@@ -19,12 +18,10 @@ from .adapter import (
 )
 from .config import DEFAULT_CONFIG, load_config
 from .providers import AdapterError, cloud_cli, local_llm, provider_name, workflow_api
+from .l1_wasm import run_program
 from .schema import Invalid, encode, mapping, parse_json
 from .template import NAME
-
-
-NOTO_FONTS = Path("/usr/share/fonts/opentype/noto")
-TABLE_FONTS = {"NotoSansCJK-Bold.ttc", "NotoSansCJK-Medium.ttc"}
+from .wasm_program import stage_program
 
 
 def output_bytes(entry, value):
@@ -53,12 +50,8 @@ def model_outputs(request, answer):
 
 
 def program(config, request, usage):
-    argv = request["params"].get("argv")
-    if not isinstance(argv, list) or not argv or any(not isinstance(arg, str) or "\0" in arg for arg in argv):
-        raise AdapterError("bad_request", "program requires an argv array")
-    if not argv[0]:
-        raise AdapterError("bad_request", "program requires an executable")
-    scratch = Path(request["scratch_dir"])
+    params = request["params"]
+    scratch = Path(request["scratch_dir"]).resolve()
     incoming = scratch / "in"
     incoming.mkdir()
     outgoing = scratch / "out"
@@ -73,51 +66,22 @@ def program(config, request, usage):
         else:
             value = entry["value"]
             path.write_text(value if isinstance(value, str) else encode(value), encoding="utf-8")
-    # Stage explicitly requested tools and the allowlisted table fonts for L1.
-    staged = []
-    for arg in argv:
-        if arg.startswith("{{orch_font}}/"):
-            name = arg.removeprefix("{{orch_font}}/")
-            if name not in TABLE_FONTS:
-                raise AdapterError("bad_request", "unsupported program font")
-            source = NOTO_FONTS / name
-            path = scratch / "tools" / "fonts" / name
-            if source.is_file() and source.resolve().parent == NOTO_FONTS.resolve():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source, path)
-            arg = str(path)
-        elif arg.startswith("{{orch_tools}}/"):
-            name = arg.removeprefix("{{orch_tools}}/")
-            source = (config.orch_tools / name).resolve()
-            if not source.is_relative_to(config.orch_tools) or not source.is_file():
-                raise AdapterError("bad_request", "configured program tool does not exist")
-            tools = scratch / "tools"
-            tools.mkdir(exist_ok=True)
-            path = tools / source.relative_to(config.orch_tools)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            expected = request["params"].get("program_hashes")
-            if expected is None:
-                shutil.copy2(source, path)
-            else:
-                content = source.read_bytes()
-                if sha256(content).hexdigest() != expected.get(name):
-                    raise AdapterError("refused", "workflow program hash mismatch")
-                path.write_bytes(content)
-            arg = str(path)
-        staged.append(arg)
-    if request["mode"] == "secret" or request["params"].get("offline") is True:
-        filter_script = scratch / ".orch-program-offline.py"
-        shutil.copyfile(Path(__file__).with_name("program_offline.py"), filter_script)
-        staged = ["python3", "-I", str(filter_script), *staged]
-    command = [str(config.l1), str(scratch), "--", *staged]
-    try:
-        child = subprocess.Popen(command, cwd=scratch, stdin=subprocess.DEVNULL, stdout=sys.stderr)
-    except OSError as error:
-        raise AdapterError("bad_request", "L1 could not start") from error
-    usage["calls"] = 1
-    returncode = child.wait()
-    if returncode:
-        raise AdapterError("failed", f"L1 program exited with status {returncode}")
+    with TemporaryDirectory(prefix=".wasm-scripts-", dir=scratch.parent) as temporary:
+        scripts = Path(temporary)
+        try:
+            entry, args = stage_program(params, config.orch_tools, scratch, scripts)
+        except ValueError as error:
+            raise AdapterError("bad_request", str(error)) from error
+        usage["calls"] = 1
+        result = run_program(entry, args, work_dir=scratch, scripts_dir=scripts,
+                             runtime=params.get("runtime"), limits=params.get("limits"))
+    sys.stderr.buffer.write(result.stdout)
+    sys.stderr.buffer.write(result.stderr)
+    for warning in result.warnings:
+        print(warning, file=sys.stderr)
+    if result.returncode:
+        category = "timeout" if result.returncode == 124 else "failed"
+        raise AdapterError(category, f"WASI program exited with status {result.returncode}")
     if not outgoing.is_dir() or outgoing.is_symlink():
         raise AdapterError("schema_invalid", "program output directory is missing or invalid")
     outputs = {}

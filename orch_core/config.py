@@ -75,7 +75,6 @@ class Config:
     templates: Path
     styles: Path
     orch_tools: Path
-    l1: Path
     strata_url: str
     strata_model: str
     generation_cap: int
@@ -219,7 +218,7 @@ def load_config(path=DEFAULT_CONFIG, *, data=None, profile=None):
         if any(server.get(key, server_defaults[key]) != server_defaults[key] for key in ("strata_model", "strata_url")):
             server_defaults.pop("chat_context_limit", None)
         server = server_defaults | server
-        for key in ("styles", "l1", "egress_deny"):
+        for key in ("styles", "egress_deny"):
             paths.setdefault(key, str(DEFAULT_CONFIG.parent / defaults["paths"][key]))
         if "model_state_file" in defaults["paths"]:
             model_state = Path(defaults["paths"]["model_state_file"]).expanduser()
@@ -363,7 +362,7 @@ def load_config(path=DEFAULT_CONFIG, *, data=None, profile=None):
     return Config(
         path,
         runtime_data,
-        setting_path("templates"), setting_path("styles"), setting_path("orch_tools"), setting_path("l1"),
+        setting_path("templates"), setting_path("styles"), setting_path("orch_tools"),
         server["strata_url"], model, positive(server.get("generation_cap"), "server.generation_cap", integer=True),
         read_egress_patterns(setting_path("egress_deny")),
         positive(runner.get("concurrency"), "runner.concurrency", integer=True),

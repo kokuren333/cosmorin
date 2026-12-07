@@ -38,7 +38,7 @@ ISOLATION = {
     "codex-image": Isolation("outside-l1", "Codex workspace-write in scratch, image_generation, network off"),
     "claude-write": Isolation("outside-l1", "Claude tools disabled"),
     "codex-exec": Isolation("outside-l1", "Codex workspace-write in scratch only"),
-    "program": Isolation("inside-l1", "agent-l1.sh receives an argv array"),
+    "program": Isolation("inside-l1", "WASI subprocess with explicit directory capabilities"),
     "human-approval": Isolation("runner", "no subprocess"),
     "human-wait": Isolation("runner", "no subprocess"),
 }

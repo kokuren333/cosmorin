@@ -293,7 +293,7 @@ class Application:
                 status, _ = doctor.diagnose_workflow(
                     self.config, workflow, values, mode=mode, local=doctor.local_check(self.config),
                     cli=doctor.cli_checks(self.config) if mode == "normal" else {},
-                    l1=doctor.l1_check(self.config, doctor.environment()),
+                    l1=doctor.check_wasm(),
                 )
                 return Reply(200, status)
             defaults = {key: entry.get("default") for key, entry in workflow.inputs.items()}

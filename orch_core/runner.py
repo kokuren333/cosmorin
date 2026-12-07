@@ -108,7 +108,7 @@ def call_adapter(config, attempt_dir, request, stop):
             attempt_response(attempt_dir, result)
             return result
     scratch = Path(request["scratch_dir"])
-    home = Path.home() if real and is_cloud(request["kind"]) else attempt_dir / "home"
+    home = Path.home() if real and (request["kind"] == "program" or is_cloud(request["kind"])) else attempt_dir / "home"
     directories = [scratch, Path(request["out_dir"])]
     if home == attempt_dir / "home":
         directories.append(home)

@@ -1,0 +1,21 @@
+[package]
+name = "orch_table_render"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.84"
+license = "Apache-2.0"
+
+[dependencies]
+ab_glyph = "=0.2.32"
+serde = { version = "=1.0.217", features = ["derive"] }
+serde_json = "=1.0.135"
+tiny-skia = "=0.11.4"
+image = { version = "=0.25.6", default-features = false, features = ["png"] }
+sha2 = "=0.10.8"
+zip = { version = "=2.4.2", default-features = false }
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = true

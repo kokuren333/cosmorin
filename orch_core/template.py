@@ -12,6 +12,7 @@ from .adapter import API_WORKERS, HUMAN_KINDS, CLOUD_MODELS, ESCALATION_ERRORS, 
 from .article_style import WORKFLOW as ARTICLE_WORKFLOW, load_pack
 from .config import positive, read_document
 from .job_contract import capability_key, params_for, placement, reference
+from .wasm_program import TOOL_PREFIX, program_arguments, tool_name
 from .workflow_contract import BINARY_MEDIA, MEDIA, SECTIONS, binary_signature, compile_contract, keys, label, policy_gates, text
 from .schema import Invalid, check_schema, encode, equal_json, mapping, parse_json, validate
 
@@ -502,13 +503,13 @@ def load_workflow(path, config, mode="normal", *, render_style=True, sources=Non
         if node["id"] in nodes:
             raise Invalid(f"duplicate node {node['id']}")
         if configuration_plan and node["kind"] == "program":
-            argv = node["params"].get("argv")
-            if not isinstance(argv, list) or not all(isinstance(arg, str) for arg in argv) or argv[:2] != ["python3", "-I"]:
-                raise Invalid(f"{node['id']}: configuration programs must invoke isolated Python")
-            prefix = "{{orch_tools}}/"
-            helpers = [arg.removeprefix(prefix) for arg in argv if arg.startswith(prefix)]
-            if not helpers or not argv[2].startswith(prefix) or any(not re.fullmatch(r"[a-z0-9_]+\.py", name) for name in helpers):
-                raise Invalid(f"{node['id']}: configuration programs must use shipped Python helpers")
+            try:
+                entry, args = program_arguments(node["params"])
+            except ValueError as error:
+                raise Invalid(f"{node['id']}: {error}") from error
+            helpers = [entry, *(tool_name(arg) for arg in args if arg.startswith(TOOL_PREFIX))]
+            if any(not re.fullmatch(r"(?:bin/)?[a-z0-9_]+\.(?:py|wasm)", name) for name in helpers):
+                raise Invalid(f"{node['id']}: configuration programs must use shipped WASI helpers")
             node["params"]["program_hashes"] = {name: sha256(resource(config.orch_tools, name, node["id"]).read_bytes()).hexdigest()
                                                for name in helpers}
         nodes[node["id"]] = node
@@ -671,6 +672,11 @@ def normalize_node(item, inputs, artifacts, config, root, timeout, retries, sour
             if selected_pool is not None and selected_pool not in config.pools:
                 raise Invalid(f"{name}: no quota pool {selected_pool}")
         quota = {"pool": pool, "calls": calls}
+    if kind == "program" and ("runtime" in params or "limits" in params):
+        try:
+            program_arguments(params)
+        except ValueError as error:
+            raise Invalid(f"{name}: {error}") from error
     node = dict(id=name, kind=kind, worker_input=worker_input, when=when, params=params,
                 possible_kinds=sorted({item["kind"] for item in possibilities}),
                 prompt=prompt, after=after, passthrough=passthrough, out=outputs,

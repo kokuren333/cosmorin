@@ -134,6 +134,8 @@ artifact_types:
   thumbnail_meta:  {base: json, schema: schemas/thumbnail_meta.v7.json}
   thumbnail-copy:  {base: text}
   article_meta:    {base: json, schema: schemas/article_meta.v9.json}
+  table_layout: {base: json, label: 表の配置}
+  table_rendered: {base: zip, label: 描画した表}
   table_images:    {base: zip, label: 表の画像（zip）}
   table_plan:      {base: json, schema: schemas/table_plan.v7.json}
   article-table-data: {base: json, label: 表データ, schema: schemas/table_plan.v7.json}
@@ -359,15 +361,31 @@ nodes:
     timeout_s: 300
     retry: {max: 1, on: [timeout, transient, schema_invalid]}
 
-  - id: apply_tables
+  - id: prepare_tables
     kind: program
     after: [check]
     in: {article: $revise.draft, plan: $tables.plan, findings: $merge_final.findings}
+    out: {layout: table_layout}
+    params:
+      argv: [python3, -I, "{{orch_tools}}/article_blog.py", --prepare, blog,
+             "{{orch_tools}}/article_tables.py", "{{orch_tools}}/check_article_v7.py"]
+    timeout_s: 60
+
+  - id: render_tables
+    kind: program
+    in: {layout: $prepare_tables.layout}
+    out: {rendered: table_rendered}
+    params:
+      argv: ["{{orch_tools}}/bin/orch_table_render.wasm", --batch, /work/in/layout, /work/out/rendered]
+    timeout_s: 120
+
+  - id: apply_tables
+    kind: program
+    in: {layout: $prepare_tables.layout, rendered: $render_tables.rendered}
     out: {article: draft, meta: article_meta, images: table_images, data: article-table-data}
     params:
-      argv: [python3, -I, "{{orch_tools}}/article_blog.py", "{{orch_tools}}/article_tables.py",
-             "{{orch_tools}}/article_images.py", "{{orch_tools}}/check_article_v7.py",
-             "{{orch_font}}/NotoSansCJK-Bold.ttc", "{{orch_font}}/NotoSansCJK-Medium.ttc"]
+      argv: [python3, -I, "{{orch_tools}}/article_blog.py", --finish,
+             "{{orch_tools}}/article_tables.py", "{{orch_tools}}/check_article_v7.py"]
     timeout_s: 120
 
   - id: table_1
@@ -473,7 +491,7 @@ nodes:
     when: $inputs.thumbnail
     in: {character: $inputs.character}
     out: {png: character-ref}
-    params: {argv: [python3, -I, "{{orch_tools}}/article_character.py"]}
+    params: {argv: ["{{orch_tools}}/bin/orch_table_render.wasm", --character]}
     timeout_s: 60
 
   - id: thumb_prompt
@@ -504,7 +522,7 @@ nodes:
     when: $inputs.thumbnail
     in: {raw: $thumbnail.raw, character: $character_ref.png}
     out: {thumbnail: note-thumbnail, meta: thumbnail_meta}
-    params: {argv: [python3, -I, "{{orch_tools}}/article_thumbnail.py"]}
+    params: {argv: ["{{orch_tools}}/bin/orch_table_render.wasm", --thumbnail]}
     timeout_s: 120
 
 discovery:

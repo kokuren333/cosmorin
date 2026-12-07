@@ -6,7 +6,7 @@ ARG APP_GID=1000
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        bubblewrap ca-certificates fonts-dejavu-core libseccomp2 python3 python3-pil python3-yaml \
+        ca-certificates python3 python3-yaml \
     && rm -rf /var/lib/apt/lists/* \
     && npm install --global --no-audit --no-fund \
         @anthropic-ai/claude-code@2.1.332 @openai/codex@0.172.0 \
@@ -19,6 +19,11 @@ ENV HOME=/var/lib/cosmorin-cli \
     PYTHONDONTWRITEBYTECODE=1
 WORKDIR /opt/cosmorin
 COPY . .
+ENV PYTHONPATH=/opt/cosmorin/third_party/wasm/host
+RUN python3 -I scripts/fetch_wasi_runtime.py --install-wasmtime "$PYTHONPATH" \
+    && python3 -c 'import wasmtime' \
+    && python3 -I scripts/fetch_wasi_runtime.py \
+    && python3 -I scripts/fetch_wasi_runtime.py --verify
 # The snapshot is generated with a private umask. Let the runtime user traverse the copied tree.
 RUN test "$APP_UID" -gt 0 && test "$APP_GID" -gt 0 \
     && find . -type d -exec chmod 0755 {} + \

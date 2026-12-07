@@ -1,20 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Insert verified table proposals without editing any original article bytes."""
 
-from io import BytesIO
-import json
 from pathlib import Path
 import re
 import sys
-from zipfile import ZipFile, ZIP_DEFLATED
 
 if __package__:
-    from .article_images import japanese_font, wrap_text
     from .check_article_v7 import HEADING, TABLE_DIVIDER, URL, body_length, evidence_quantities, fence_status, quantity_matches
 else:
     # The adapter stages these two configured tools beside this script.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from article_images import japanese_font, wrap_text
     from check_article_v7 import HEADING, TABLE_DIVIDER, URL, body_length, evidence_quantities, fence_status, quantity_matches
 
 
@@ -146,76 +141,3 @@ def apply_tables(article, plan, findings):
     article = insert_tables(article, [(offset, table) for offset, _, table in selected], render_markdown)
     tables = [table for _, _, table in selected]
     return article, meta | table_metadata(tables, dropped), tables
-
-
-def render_image(table):
-    from PIL import Image, ImageDraw
-
-    bold = japanese_font("Bold", 28)
-    text = japanese_font("Medium", 28)
-    caption_font = japanese_font("Bold", 30)
-    if bold is None or text is None or caption_font is None:
-        return None, "fonts_missing"
-    width, pad, cell_pad = 1280, 48, 14
-    grid_width = width - 2 * pad
-    rows = [table["header"], *table["rows"]]
-    weight = [max((bold if n == 0 else text).getlength(row[col]) for n, row in enumerate(rows))
-              for col in range(len(rows[0]))]
-    spare = grid_width - 120 * len(weight)
-    widths = [120 + int(spare * value / sum(weight)) for value in weight]
-    widths[-1] += grid_width - sum(widths)
-    cells = [[wrap_text(cell, bold if n == 0 else text, column_width - cell_pad * 2, 3)
-              for cell, column_width in zip(row, widths)] for n, row in enumerate(rows)]
-    caption = wrap_text(table["caption"], caption_font, grid_width)
-    heights = [max(map(len, row)) * 36 + cell_pad * 2 for row in cells]
-    top = pad + len(caption) * 38 + 18
-    height = top + sum(heights) + pad
-    if height > 2400:
-        return None, "image_too_tall"
-    image = Image.new("RGB", (width, height), "#FFFFFF")
-    draw = ImageDraw.Draw(image)
-    for n, line in enumerate(caption):
-        draw.text((pad, pad + n * 38), line, fill="#222222", font=caption_font)
-    y = top
-    for n, (row, row_height) in enumerate(zip(cells, heights)):
-        x = pad
-        fill = "#F2F2F2" if n == 0 else "#FFFFFF" if n % 2 else "#FAFAFA"
-        for cell, column_width in zip(row, widths):
-            draw.rectangle((x, y, x + column_width, y + row_height), fill=fill, outline="#D0D0D0")
-            for m, line in enumerate(cell):
-                draw.text((x + cell_pad, y + cell_pad + m * 36), line, font=bold if n == 0 else text, fill="#222222")
-            x += column_width
-        y += row_height
-    output = BytesIO()
-    image.save(output, format="PNG")
-    return output.getvalue(), None
-
-
-def zip_images(path, tables):
-    labels = [f"表の数: {len(tables)}", "記事の表を編集した場合、画像は更新されません。"]
-    with ZipFile(path, "w", ZIP_DEFLATED) as archive:
-        for n, table in enumerate(tables, 1):
-            try:
-                image, error = render_image(table)
-            except ImportError:
-                image, error = None, "fonts_missing"
-            label = f"表 {n}: {table['caption']}"
-            if image:
-                archive.writestr(f"table-{n}.png", image)
-            labels.append(f"{label} ({error})" if error else label)
-        archive.writestr("README.txt", "\n".join(labels) + "\n")
-
-
-def main():
-    incoming = Path("in")
-    body = (incoming / "article").read_bytes().decode("utf-8")
-    plan = json.loads((incoming / "plan").read_text(encoding="utf-8"))
-    findings = json.loads((incoming / "findings").read_text(encoding="utf-8"))
-    article, meta, tables = apply_tables(body, plan, findings)
-    Path("out/article").write_bytes(article.encode("utf-8"))
-    Path("out/meta").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
-    zip_images(Path("out/images"), tables)
-
-
-if __name__ == "__main__":
-    main()
