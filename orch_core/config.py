@@ -8,12 +8,16 @@ import logging
 import os
 import re
 import tomllib
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from .profile import Profile, load_profile
 from .production import ProductionStorage
 from .router import settings as router_settings
 from .schema import Invalid, finite_number, mapping, parse_json
+
+if TYPE_CHECKING:
+    from .engine_power import LocalControl
 
 
 LOG = logging.getLogger(__name__)
@@ -126,6 +130,7 @@ class Config:
     profile: Profile = field(default_factory=load_profile)
     workflow_configurations: dict = field(default_factory=dict)
     default_writer: dict | None = None
+    local_engine_power: "LocalControl | None" = field(default=None, repr=False)
 
     @property
     def local_workflow_ready(self):
@@ -196,6 +201,8 @@ def load_config(path=DEFAULT_CONFIG, *, data=None, profile=None):
     selected_profile = load_profile(profile, config_path=path)
     with path.open("rb") as file:
         raw = tomllib.load(file)
+        power_settings = (os.fstat(file.fileno()) if path.name == "local.toml" and path.parent.name == "config"
+                          and selected_profile.data["edition"] == "public" and "engine_power" in raw else None)
     paths = mapping(raw.get("paths"), "paths")
     configurations = mapping(raw.get("workflow_configurations", {}), "workflow_configurations")
     if any(value not in ("auto", "basic", "recommended", "advanced") for value in configurations.values()):
@@ -348,6 +355,11 @@ def load_config(path=DEFAULT_CONFIG, *, data=None, profile=None):
                "egress-deny.txt": sha256(setting_path("egress_deny").read_bytes()).hexdigest()}
     daily_calls = positive(chat.get("daily_calls", 40), "quota.chat.daily_calls", integer=True)
     runtime_data = Path(data).expanduser().resolve() if data is not None else setting_path("data")
+    local_engine_power = None
+    if power_settings is not None:
+        from .engine_power import LocalControl
+
+        local_engine_power = LocalControl.read(raw["engine_power"], path.parent, power_settings, strata)
     return Config(
         path,
         runtime_data,
@@ -402,4 +414,5 @@ def load_config(path=DEFAULT_CONFIG, *, data=None, profile=None):
         model_profiles_file=setting_path("model_profiles_file") if "model_profiles_file" in paths else Config.model_profiles_file,
         router=router_settings.read(router, quota),
         profile=selected_profile, workflow_configurations=configurations, default_writer=default_writer,
+        local_engine_power=local_engine_power,
     )

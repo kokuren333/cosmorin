@@ -90,6 +90,9 @@ include = [
     ".gitignore",
     ".dockerignore",
     "Dockerfile",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "docker-compose.agy.yml",
     "LICENSE",
     "README.md",
     "config/delegation.toml",
@@ -103,7 +106,17 @@ include = [
     "docker-compose.codex.yml",
     "docker-compose.local-llm.yml",
     "docker/orch-command",
+    "docker/install-agy.py",
     "docs/docker.md",
+    "docs/brains.md",
+    "docs/setup.md",
+    "docs/secret-mode.md",
+    "docs/remote-access.md",
+    "docs/images/pc-article.png",
+    "docs/images/pc-chat.png",
+    "docs/images/pc-workflows.png",
+    "docs/images/pwa-article.png",
+    "docs/images/pwa-chat.png",
     "orch",
     "orch-adapter",
     "orch_core/__init__.py",
@@ -228,3 +241,5 @@ exclude = [
 "profiles/public.profile.toml" = "public-profile"
 "pyproject.toml" = "public-metadata"
 "ui/sw.js" = "public-precache"
+"ui/index.html" = "public-icons"
+"ui/manifest.webmanifest" = "public-icons"

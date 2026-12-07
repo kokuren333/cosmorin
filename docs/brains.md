@@ -12,6 +12,7 @@ Cosmorin で回答や記事を作るのは **頭脳**（AI モデル）です。
 - [5. CLI 型と本人のログイン](#5-cli-型と本人のログイン)
 - [6. ワークフローの頭脳（ブログ記事の執筆など）](#6-ワークフローの頭脳ブログ記事の執筆など)
 - [7. 外に送られるもの](#7-外に送られるもの)
+- [8. ローカルエンジンの電源操作](#8-ローカルエンジンの電源操作)
 
 ---
 
@@ -35,7 +36,7 @@ Cosmorin で回答や記事を作るのは **頭脳**（AI モデル）です。
 
 設定 → 頭脳 の「既定の頭脳」が、新しいチャットで使われる頭脳です。
 
-- 「自動」（設定の値は `cli:auto`）にしておくと、入っている CLI のうち最初に見つかったもの（Claude Code → Codex → Antigravity の順）を使います。CLI が 1 つもなければローカルの頭脳を使います。
+- 「自動」（設定の値は `cli:auto`）にしておくと、入っている CLI のうち最初に見つかったもの（Claude Code → Codex → Antigravity の順）を使います。CLI が 1 つもなければローカルの頭脳を使います。実行ファイルの有無で選ぶため、選ばれた CLI が未ログインなら、ログインするか別の頭脳を明示的に選びます。
 - 特定の頭脳を選ぶと、それに固定されます。
 - 既定の頭脳を変えても、すでにあるチャットのうち、チャットごとに頭脳を選んだもの（次の節）は変わりません。
 
@@ -67,13 +68,13 @@ Cosmorin で回答や記事を作るのは **頭脳**（AI モデル）です。
 | 思考の設定（考える／考えない） | 効かない | 効かない | 効く（推論サーバーが対応していれば） |
 | 推論の記録（思考の過程の保存） | 記録しない | 記録しない | 記録できる（※2） |
 | シークレットモード | 使えない | 使えない | 使える |
-| 利用量の表示 | Codex・Antigravity は利用枠を表示できる（※3） | 応答に含まれる範囲で表示 | 処理速度などを表示 |
+| 利用量の表示 | 応答に含まれる使用量（※3） | 応答に含まれる範囲で表示 | 処理速度などを表示 |
 
 ※1 **チャットの Web 検索は、頭脳とは別のしくみです。** 「Web で調べる」を押すと、検索だけを Codex CLI（Luna）に任せ、その結果を、チャットで選んでいる頭脳に渡して回答を作ります。そのため、どの頭脳でも検索を使えますが、**Codex CLI が入っていてログイン済み**であることが必要です。検索語は外部（OpenAI）に送られます。シークレットモードでは使えません。
 
 ※2 推論の記録は、設定 → 一般 の推論の記録をオンにしたときだけ、ローカルの頭脳の思考の過程を保存します。クラウドの頭脳の思考の過程は、受け取らず、保存もしません。初期値はオフです。
 
-※3 利用枠の表示は、各 CLI の公式の記録やコマンドを読んで行います。CLI のログイン情報は読みません。
+※3 公開プロファイルの外部 CLI 利用枠リーダーは無効です。応答に含まれるトークン使用量とは別の機能です。
 
 ---
 
@@ -82,7 +83,7 @@ Cosmorin で回答や記事を作るのは **頭脳**（AI モデル）です。
 CLI 型の頭脳について、Cosmorin は次の原則で作られています。
 
 1. **公式の CLI を、改造せずに呼び出します。** Cosmorin は、各社が配っている CLI のプログラムをそのまま、対話なしのモードで起動するだけです。CLI の中身を書き換えたり、CLI のふりをして各社のサーバーに直接つないだりしません。
-2. **あなた本人のログインで動きます。** ログインは、あなたが Cosmorin の動くコンピューターで、その CLI に対して自分で行います（[setup.md の 4.2](setup.md#42-cli-型の頭脳を使えるようにする)）。Cosmorin 用の別アカウントや、共有のアカウントはありません。
+2. **あなた本人のログインで動きます。** ログインは、あなたがホスト上の公式 CLI に対して自分で行います（[setup.md の 4.2](setup.md#42-cli-型の頭脳を使えるようにする)）。Cosmorin 用の別アカウントや、共有のアカウントはありません。
 3. **ログイン情報を読みません。** Cosmorin は、CLI が保存しているログイン情報（トークンなど）のファイルを読んだり、複写したり、取り出して別の用途（汎用の API としての転用など）に使ったりしません。CLI を起動するときも、必要最小限の環境変数だけを渡します。
 4. **他人と共有しません。** あなたのログインで動く頭脳を、他の人に使わせる（貸す、売る、まとめて提供する）ことはしないでください。Cosmorin をインターネットに公開しないのは、このためでもあります（[remote-access.md](remote-access.md#なぜ-funnel-を使わないのか)）。
 
@@ -90,7 +91,7 @@ CLI 型の頭脳について、Cosmorin は次の原則で作られています�
 
 CLI を呼び出すとき、Cosmorin は次のようにして、CLI が勝手に作業しないようにしています。
 
-- 道具（Web 検索、ファイルの読み書き、コマンドの実行、拡張機能）を無効にする
+- チャット用に制限した呼び出しを使う。各 CLI の設定と委任との境界は [SECURITY.md](../SECURITY.md#security-boundaries--mitigations) を参照
 - 会話の内容だけを渡し、「回答だけを返す」よう指示する
 - 毎回、使い捨ての作業用ディレクトリで起動し、終わったら消す
 - 会話の履歴は、新しいものから一定量（約 24 KB、24 件）までを渡す
@@ -102,7 +103,7 @@ CLI を呼び出すとき、Cosmorin は次のようにして、CLI が勝手に
 チャットの頭脳とは別に、ワークフロー（同梱のブログ記事作成など）は、工程ごとに頭脳を使います。
 
 - **既定の執筆の頭脳は Claude Code CLI の Sonnet です。** 最初の準備は「Claude Code CLI を入れて、本人でログインする」です。
-- 既定の執筆の頭脳は、設定の `brains.default_writer` の 1 か所で変えられます。たとえば Codex に変えると、記事の執筆・推敲などが Codex で行われます。
+- 既定の執筆の頭脳は、ローカル設定の `[brains].default_writer` の 1 か所で変えられます（例 `default_writer = { kind = "codex-exec", model = "gpt-6-luna" }`）。たとえば Codex に変えると、記事の執筆・推敲などが Codex で行われます。
 - 記事を起動するときに、その回だけ頭脳を選ぶこともできます。
 
 ブログ記事ワークフローの「ベーシック」構成で、プリセットごとにできること:
@@ -111,11 +112,9 @@ CLI を呼び出すとき、Cosmorin は次のようにして、CLI が勝手に
 |---|---|---|---|
 | Claude Code CLI | 使える | できない → 自分の資料を使う方式になる | できない |
 | Codex CLI | 使える | できる（Luna で検索） | できる |
-| Antigravity CLI | （下の注） | できない | できない |
+| Antigravity CLI | チャット専用のため選択不可 | — | — |
 | Anthropic API / OpenAI API | 使える（構造化出力に対応したモデル） | できない → 自分の資料を使う方式になる | できない |
 | ローカル（OpenAI 互換） | 使える（構造化出力に対応したもの） | できない → 自分の資料を使う方式になる | できない |
-
-注: Antigravity CLI は、チャットの頭脳としては使えます。ブログ記事ワークフローの頭脳として使えるかは、この版のリリースノートで確かめてください。
 
 「調べられない頭脳」で記事を作ったときの扱いは [workflows/blog-article.md](workflows/blog-article.md) を見てください。調べていない内容を、調べたかのように書くことはありません。
 
@@ -127,7 +126,79 @@ CLI を呼び出すとき、Cosmorin は次のようにして、CLI が勝手に
 |---|---|---|
 | CLI 型 | 会話の履歴（新しいものから一定量） | その CLI の会社（Anthropic、OpenAI、Google） |
 | API 型 | 会話の履歴 | 設定した API の URL |
-| ローカル | なし（このコンピューターの中だけ） | — |
+| ローカル | 会話の履歴 | 自分で指定したローカル推論サーバー（Docker ではホスト上のサーバーも可） |
 | 「Web で調べる」 | 検索語（会話から作ったもの） | OpenAI（Codex CLI 経由） |
+| 他の AI への委任・クラウドのワークフロー工程 | 選んだ依頼、入力資料、工程に応じた引き継ぎ情報 | 設定された CLI または API の提供元 |
 
 外に出したくない内容を扱うときは、ローカルの頭脳と [シークレットモード](secret-mode.md) を使ってください。
+
+---
+
+## 8. ローカルエンジンの電源操作
+
+公開版のチャットで「ローカル」の頭脳を選ぶと、上部のボタンから推論サーバーを起動・停止できます。有効にするには、自分で作成した `config/local.toml` に `[engine_power]` を追加し、そのファイルを `./orchd --profile public --config config/local.toml` で読み込んでください。ファイルを実行ユーザーの所有にし、`chmod 600 config/local.toml` を実行します。設定を変更したら Cosmorin を再起動してください。
+
+- `start` と `stop` は、実行ファイルの絶対パスに引数を続けた配列です。Cosmorin と同じ一般ユーザーで、`config/` を作業ディレクトリとして実行します。シェル展開はありません。起動・停止を依頼して速やかに終了するコマンドを指定してください。コマンドの制限時間は 15 秒です。
+- `health_url` には、`[server].strata_url` と同じホスト・ポートの準備完了用 HTTP URL を指定します。モデルを読み込み、推論を受け付けられる時だけ HTTP 2xx を返す URL を使います。リダイレクトは追跡しません。`process` を指定して `health_url` を省略すると、同じホスト・ポートの `/health` を使います。
+- `process` は任意の確認コマンドです。対象プロセスが存在する間は終了コード 0、存在しなければ 1、判定不能なら 2 以上を返すようにします。起動中や停止中のプロセスも対象です。省略時は、ヘルス URL への接続拒否を停止と判断します。
+- `timeout_s` はコマンドが成功した後に状態を確認する待ち時間です。初期値は 120 秒、指定範囲は 1〜900 秒です。重みの読み込みに時間がかかる場合は増やしてください。
+
+操作 API はコマンドが正常終了すると HTTP 202 を返します。画面の表示はヘルスチェックによって「起動中」から「ON」に変わります。停止はヘルス URL への接続拒否と、`process` を指定した場合は対象プロセスの消失を確認して「OFF」になります。確かめられない状態では操作を止め、コマンドが失敗した場合や時間内に所定の状態を確認できなかった場合はエラーを表示します。
+
+### llama.cpp の llama-server
+
+`~/.config/systemd/user/cosmorin-llama.service` を作ります。実行ファイルと GGUF の場所は手元の環境に合わせてください。
+
+```ini
+[Unit]
+Description=Local llama-server for Cosmorin
+
+[Service]
+ExecStart=%h/.local/bin/llama-server -m %h/models/model.gguf --alias local-llama --host 127.0.0.1 --port 8080
+```
+
+`systemctl --user daemon-reload` でユーザーユニットを読み込みます。モデルの読み込み中もプロセスを確認できるよう、以下を `~/.local/bin/cosmorin-llama-status` に保存し、`chmod +x ~/.local/bin/cosmorin-llama-status` で実行権限を付けます。
+
+```sh
+#!/bin/sh
+state=$(/usr/bin/systemctl --user show --property=ActiveState --value cosmorin-llama.service) || exit 2
+case "$state" in
+  active|activating|reloading|deactivating) exit 0 ;;
+  inactive|failed) exit 1 ;;
+  *) exit 2 ;;
+esac
+```
+
+`config/local.toml` の既存の `[server]` にある下記2項目を変更し、`[engine_power]` を追加します。コマンド内の `/path/to/cosmorin-llama-status` は保存したスクリプトの絶対パスに置き換えます。
+
+```toml
+[server]
+strata_url = "http://127.0.0.1:8080/v1"
+strata_model = "local-llama"
+
+[engine_power]
+start = ["/usr/bin/systemctl", "--user", "--no-block", "start", "cosmorin-llama.service"]
+stop = ["/usr/bin/systemctl", "--user", "--no-block", "stop", "cosmorin-llama.service"]
+process = ["/path/to/cosmorin-llama-status"]
+health_url = "http://127.0.0.1:8080/health"
+timeout_s = 300
+```
+
+ログは `journalctl --user -u cosmorin-llama.service` で確認できます。
+
+### OpenAI 互換サーバーの起動スクリプト
+
+自分の `~/.local/bin/serve-openai` がフォアグラウンドで動き、`127.0.0.1:8090` に `/v1/chat/completions` と準備完了用の `/ready` を提供する例です。スクリプトを実行可能にし、パス、モデル名、引数を実際のサーバーに合わせます。下記の起動コマンドは、ユーザーの一時ユニットとしてスクリプトを実行します。
+
+```toml
+[server]
+strata_url = "http://127.0.0.1:8090/v1"
+strata_model = "my-model"
+
+[engine_power]
+start = ["/usr/bin/systemd-run", "--user", "--unit=cosmorin-openai.service", "--collect", "--", "/path/to/serve-openai", "--host", "127.0.0.1", "--port", "8090"]
+stop = ["/usr/bin/systemctl", "--user", "--no-block", "stop", "cosmorin-openai.service"]
+health_url = "http://127.0.0.1:8090/ready"
+```
+
+ログは `journalctl --user -u cosmorin-openai.service` で確認できます。どちらの例もホストに直接インストールした場合の手順です。Docker ではコマンドはコンテナ内のユーザーとして動きます。

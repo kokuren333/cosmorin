@@ -9,14 +9,20 @@ from .schema import Invalid
 MODES = ("auto", "manual", "secret")
 
 
+def edition_floor(config):
+    profile = getattr(config, "profile", None)
+    return "manual" if profile is not None and profile.data["edition"] == "public" else "auto"
+
+
 def floor(config):
+    minimum = edition_floor(config)
     path = getattr(config, "policy_path", None)
     if path is None:
-        return "auto"
+        return minimum
     try:
         with path.open("rb") as file:
             value = tomllib.load(file).get("chat_mode_floor", "auto")
-        return value if value in MODES else "secret"
+            return max(minimum, value, key=MODES.index) if value in MODES else "secret"
     except (OSError, ValueError):
         return "secret"
 
@@ -93,7 +99,7 @@ def requested_mode(config, body):
         raise Invalid("chat_mode must be auto, manual, or secret")
     if legacy == "normal":
         default = getattr(config, "ui_default_chat_mode", "manual")
-        legacy = "manual" if default == "secret" else default
+        legacy = max("manual" if default == "secret" else default, edition_floor(config), key=MODES.index)
     if explicit is not None and legacy is not None and explicit != legacy:
         raise Invalid("mode and chat_mode disagree")
     return explicit or legacy or default_mode(config)

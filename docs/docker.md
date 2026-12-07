@@ -22,8 +22,8 @@ export COSMORIN_UID="$(id -u)" COSMORIN_GID="$(id -g)"
 
 Put the generated value in `[auth].token` in `config/local.toml`. The Compose
 build uses your non-root UID and GID so the app can write to the configuration
-directory and the CLI directories you choose to share. Keep those IDs the same
-for an existing data volume.
+directory and its data volume. Keep those IDs the same for an existing volume.
+It also needs read access to the login files you choose to mount.
 
 ```sh
 docker compose up --build -d
@@ -40,42 +40,47 @@ mounted `config/local.toml` file.
 
 ## Use your CLI login
 
-The image contains Claude Code and Codex. Sign in to the CLI on the host with
-your own account. Use the matching Compose file to share its writable login
-directory with the container.
+The Dockerfile installs Claude Code 2.1.332, Codex 0.172.0, and Google's
+official Antigravity CLI 1.5.25 for Linux x86-64 and ARM64. The image is built
+without any user login state. Sign in to the official CLI on the host using
+your own account. Start Compose with the overlay for the CLI you use.
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.claude.yml up --build -d
-# Or, for Codex
 docker compose -f docker-compose.yml -f docker-compose.codex.yml up --build -d
+docker compose -f docker-compose.yml -f docker-compose.agy.yml up --build -d
 ```
 
-The Claude override mounts `~/.claude`. The Codex override mounts `~/.codex`.
-Set `COSMORIN_CLAUDE_DIR` or `COSMORIN_CODEX_DIR` for another directory, or use
-both override files to share both. The CLI can refresh credentials in the
-shared directory. A login held in a host keychain is unavailable inside the
-Linux container. For that case, point the override at a separate directory you
-own and run `claude auth login` or `codex login --device-auth` with
-`docker compose exec cosmorin` and the same Compose files.
+The lines above are alternatives. To use several CLIs together, pass their
+overlays as additional `-f` arguments in a single command. Use the same set of
+overlays for subsequent commands.
 
-For an additional CLI configured to use a directory under `~/.config`, add a
-writable bind mount for that CLI’s subdirectory in your own Compose override.
-This example mounts `~/.config/vendor-cli`.
+| Overlay | Read-only files from the host | Override variables for the host directories |
+|---|---|---|
+| Claude Code | `.credentials.json` in the Claude config directory | `COSMORIN_CLAUDE_DIR` (defaults to `~/.claude`) |
+| Codex | `auth.json` in the Codex config directory | `COSMORIN_CODEX_DIR` (defaults to `~/.codex`) |
+| Antigravity | `antigravity-oauth-token` from the CLI config directory and `credential-user-scope` from the scope directory | `COSMORIN_AGY_DIR` (defaults to `~/.gemini/antigravity-cli`) and `COSMORIN_AGY_SCOPE_DIR` (defaults to `~/.config/antigravity`) |
 
-```yaml
-services:
-  cosmorin:
-    volumes:
-      - type: bind
-        source: "${HOME}/.config/vendor-cli"
-        target: /var/lib/cosmorin-cli/.config/vendor-cli
-        bind:
-          create_host_path: false
+The overlays require file-based login state. If your host login is stored
+only in an OS keychain, use the vendor's supported file-based login on a
+trusted host where available, or choose another brain. Keep all existing
+permissions. CLI settings, hooks, and history stay on the host. The CLI
+can write scratch data, locks and caches to its own container home.
+
+In **Settings → Brains**, test the selected preset. Executable detection
+can show a preset even when its login is missing. When login expires, stop
+the service, sign in again on the host, and recreate the container. For
+example, with the Antigravity overlay:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.agy.yml stop
+agy
+docker compose -f docker-compose.yml -f docker-compose.agy.yml up --force-recreate -d
 ```
 
-In **Settings → Brains**, select the CLI you authenticated, test its connection,
-and set it as the default for a new chat. Compose commands that manage the
-service should use the same set of override files.
+The fresh container mounts the current files even if the CLI replaced them
+during login. The named Cosmorin data volume is kept. For the trust model,
+see [SECURITY.md](../SECURITY.md).
 
 ## Use a local model running on the host
 
@@ -91,14 +96,17 @@ strata_model = "local"
 On Linux Docker Engine, add the host gateway mapping when starting the app.
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.local-llm.yml up -d
+docker compose -f docker-compose.yml -f docker-compose.local-llm.yml up --build -d
 ```
 
 The model server must listen on an address reachable from the Docker bridge.
 On Linux, a service listening only on the host’s loopback needs a listener or
 relay on the bridge-facing interface. Docker Desktop provides the
 `host.docker.internal` hostname. Run `orch doctor` in the container to check
-that the model list is reachable, then select the local brain for chat.
+that the model list is reachable, then select the local brain for chat. The
+[engine power commands](brains.md#8-ローカルエンジンの電源操作) run inside the
+container. The native systemd examples assume Cosmorin and the model server
+are installed on the same host.
 
 ## Open the app from your phone
 
@@ -108,4 +116,6 @@ with the Cosmorin token.
 
 The bundled article workflow uses bubblewrap for offline helpers. Check the
 L1 result in `orch doctor` to see whether your Docker environment permits the
-required namespaces.
+required namespaces. On the Linux Docker configuration exercised for this
+snapshot, doctor reports `E_CAP_L1_PROBE_FAILED` and program-backed workflows
+stop before execution.

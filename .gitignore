@@ -3,6 +3,9 @@
 __pycache__/
 .pytest_cache/
 .test-tmp/
+/config/local.toml
 /data/
 /config/local.toml
+/config/*.key
+/.env
 *.cosmopack

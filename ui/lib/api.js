@@ -25,6 +25,8 @@ export class ApiError extends Error {
       engine_power_confirmation_required: "実行中の処理があります。停止を確認してください。",
       engine_power_engine_busy: "エンジンの評価が実行中です。終了後に操作してください。",
       engine_power_failed: "エンジンを操作できませんでした。GPU や他のサービスの状態を確認してください。",
+      engine_power_command_failed: "エンジン操作コマンドが失敗しました。設定と推論サーバーのログを確認してください。",
+      engine_power_unverified: "制限時間内にエンジンの状態変更を確認できませんでした。",
       regenerate_not_last: "最後の回答だけ再生成できます。",
       regenerate_failed_turn: "失敗したターンは再送信してください。",
     };

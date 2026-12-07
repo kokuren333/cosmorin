@@ -17,7 +17,7 @@ Cosmorin を自分のコンピューターに入れて、最初のチャット�
 ### Cosmorin は「自分の機材で動く」アプリです
 
 Cosmorin は、あなたのコンピューター（自宅のサーバーや PC）で動く Web アプリです。
-画面はブラウザで開きます。待ち受けるのは、そのコンピューターの中だけ（`127.0.0.1`）です。
+画面はブラウザで開きます。ホストに公開するポートはループバック（`127.0.0.1`）だけです。
 外のネットワークには直接公開しません。スマートフォンから使う方法は
 [remote-access.md](remote-access.md) にあります。
 
@@ -38,7 +38,7 @@ Cosmorin 自身は文章を作りません。回答や記事を作るのは、�
 
 | 環境 | 入れ方 |
 |---|---|
-| Linux | Docker でも、直接でも入れられます（Linux が基準の環境です） |
+| Linux | Docker でも、直接でも入れられます（Linux が基準の環境です。Docker の L1 はホストの設定によります） |
 | Windows | WSL2 の中の Linux に入れるか、Docker Desktop（WSL2 バックエンド）を使います。Windows に直接入れる版はありません |
 | macOS | Docker Desktop for Mac を使う Docker 版をおすすめします。同梱のブログ記事ワークフローは、補助プログラムを隔離して動かす仕組み（L1）が必要なため、Docker 版でだけ動きます |
 
@@ -59,9 +59,8 @@ docker compose version
 ### 2.1 起動まで
 
 ```sh
-git clone <公開リポジトリの URL> cosmorin
-cd cosmorin
-cp config/orch.toml config/local.toml
+# このリポジトリをダウンロードまたは clone し、そのルートで実行
+(umask 077; cp -n config/orch.toml config/local.toml)
 ```
 
 次に、ログイン用のトークン（合言葉）を作ります。
@@ -80,7 +79,8 @@ token = "…"   # … を、いま表示された文字列に置き換える
 そして起動します。
 
 ```sh
-docker compose up -d
+export COSMORIN_UID="$(id -u)" COSMORIN_GID="$(id -g)"
+docker compose up --build -d
 ```
 
 ### 2.2 最初のチャット
@@ -95,7 +95,7 @@ docker compose up -d
 
 - **ポートは `127.0.0.1` にだけ出します。** 同じ LAN の他の機器からは見えません。スマートフォンから使うときは [remote-access.md](remote-access.md) の Tailscale の方法を使ってください。ポートを `0.0.0.0` に出す設定に変えないでください。
 - **データはボリュームに保存されます。** `docker compose down` でコンテナを消しても、チャットの履歴や成果物は残ります。
-- **CLI 型の頭脳は、コンテナの中でログインします。** CLI のログインはコンテナの中に保存されます。手順は [4.2](#42-cli-型の頭脳を使えるようにする) にあります。
+- **CLI のログインはホストで行います。** 対応する [Docker オーバーレイ](docker.md#use-your-cli-login) を指定して起動し、CLI の認証ファイルを読み取り専用で共有します。
 - 停止は `docker compose stop`、ログの確認は `docker compose logs -f` です。
 
 ---
@@ -115,18 +115,17 @@ Docker を使わない方法です。Linux（WSL2 を含む）で使えます。
 Debian / Ubuntu 系なら、次で揃います。
 
 ```sh
-sudo apt install python3 python3-venv git bubblewrap
+sudo apt install python3 python3-venv git bubblewrap fonts-dejavu-core
 ```
 
 ### 3.2 起動まで
 
 ```sh
-git clone <公開リポジトリの URL> cosmorin
-cd cosmorin
+# このリポジトリをダウンロードまたは clone し、そのルートで実行
 python3 -m venv .venv
 . .venv/bin/activate
-pip install "PyYAML>=6,<7"
-cp config/orch.toml config/local.toml
+pip install "PyYAML>=6,<7" Pillow
+(umask 077; cp -n config/orch.toml config/local.toml)
 ```
 
 `config/local.toml` を開いて、2 か所を直します。
@@ -197,7 +196,7 @@ Cosmorin は起動のたびに、次の CLI が入っているかを調べます
 注意:
 
 - CLI を探す場所は `config/local.toml` の `[adapter_env]` の `path` です。初期値は `~/.local/bin:/usr/local/bin:/usr/bin:/bin` です。nvm などで別の場所に入れた CLI は、その場所を `path` に足さないと見つかりません。
-- 「見つかった」は「入っている」という意味だけです。ログインが済んでいるかは、次の 4.2 と `orch doctor`（[5](#5-診断コマンド-orch-doctor)）で確かめます。
+- 「見つかった」は「入っている」という意味だけです。ログインが済んでいるかは、公式 CLI でログインし、設定 → 頭脳から接続をテストします。`orch doctor` は一部 CLI のログイン状態も確認します（[5](#5-診断コマンド-orch-doctor)）。
 - 一覧には、プリセットを出すための低コストのモデルが入っています。モデルや推論の強さを変えたいときは「CLI プロファイルを追加」で自分のプロファイルを作ります。
 
 ### 4.2 CLI 型の頭脳を使えるようにする
@@ -209,7 +208,7 @@ CLI 型の頭脳は、**その CLI の公式の版を、あなた本人のログ
    - Codex: `codex login`（ブラウザのない機材では `codex login --device-auth`）
    - Claude Code: `claude` を起動して、画面の案内に従ってログイン
    - Antigravity: `agy` を起動して、画面の案内に従ってログイン
-   - Docker 版では、コンテナの中で同じことをします（例: `docker compose exec cosmorin codex login --device-auth`）。
+   - Docker 版でもログインはホストで行います。その後、対応するオーバーレイでコンテナを起動します。 [Docker の CLI 設定](docker.md#use-your-cli-login)
 3. 設定 → 頭脳 で、その頭脳の「接続をテスト」を押します。「接続できました」と出れば使えます。
 
 サーバーが離れた場所にあるときは、SSH でつないでログインします（[remote-access.md の SSH の節](remote-access.md#4-ssh-の基本)）。
@@ -230,7 +229,7 @@ CLI 型の頭脳は、**その CLI の公式の版を、あなた本人のログ
 | またはキーのファイルパス | キーだけを書いたファイル。**権限は `0600`、持ち主は Cosmorin を動かすユーザー**。相対パスは設定ファイルのあるディレクトリから数える |
 | 回答をストリーミング | 回答を少しずつ表示するか。API が対応していなければ自動で外す |
 
-キーは、環境変数かファイルのどちらか一方で渡します。設定ファイルにキーそのものを書く欄はありません。
+キーは、環境変数かファイルのどちらか一方で渡します。キー本体は `config/local.toml` に書きません。Docker では、読み取り権限を絞ったキーファイルをマウント済みの `config/` に置くか、利用者の Compose 設定でその環境変数名を明示的にコンテナへ渡します。ホストのシェルにエクスポートしただけではコンテナに届きません。
 
 キーのファイルの作り方の例:
 
@@ -254,7 +253,8 @@ strata_model = "local"                     # 推論サーバーに渡すモデ�
 ```
 
 - 推論サーバーは OpenAI 互換の `/v1/chat/completions` を持つものなら使えます（llama.cpp の `llama-server` など）。
-- URL は `127.0.0.1` などのループバックだけを受け付けます。
+- ネイティブ起動では `127.0.0.1` を指定します。Docker ではホストで動くモデルに `host.docker.internal` を使えます。 [Docker のホストモデル設定](docker.md#use-a-local-model-running-on-the-host)
+- トップバーからエンジンの電源を操作する場合は、所有者の `config/local.toml` に `[engine_power]` を設定します。 [設定例](brains.md#8-ローカルエンジンの電源操作)
 - 画面に出すモデル名は `[ui]` の `model_label` で変えられます。
 - **シークレットモード**（[secret-mode.md](secret-mode.md)）で使える頭脳は、ここで設定したローカルの頭脳だけです。
 
@@ -272,7 +272,7 @@ strata_model = "local"                     # 推論サーバーに渡すモデ�
 
 ```sh
 # Linux に直接入れた場合
-./orch --config config/local.toml doctor
+./orch --profile public --config config/local.toml doctor
 
 # Docker 版
 docker compose exec cosmorin orch doctor
@@ -287,7 +287,7 @@ docker compose exec cosmorin orch doctor
 | 環境（経路） | どの環境で動いているか: `linux`、`wsl2`、`docker`、`macos-native` |
 | 設定 | 設定ファイルが読めるか、トークンが入っているか、待ち受けのポート |
 | データ | データの置き場所に書き込めるか |
-| 頭脳 | 頭脳ごとに: CLI が見つかるか・ログインが済んでいるか（CLI 型）、キーの環境変数やファイルが読めるか・ファイルの権限が `0600` か（API 型）、推論サーバーに届くか（ローカル） |
+| 頭脳 | 頭脳ごとに: CLI が見つかるか・バージョン照会・確認できる範囲でのログイン状態（CLI 型。Antigravity のログイン状態は接続テストで確認）、キーの環境変数やファイルが読めるか・ファイルの権限が `0600` か（API 型）、推論サーバーに届くか（ローカル） |
 | 能力 | ワークフローが必要とする能力ごとの状態（下の表） |
 | ワークフロー | 同梱のブログ記事ワークフローが、どの実行構成（ベーシック／推奨／上級）なら今すぐ動くか |
 
@@ -330,7 +330,7 @@ Cosmorin は「隔離をやめて動かす」「制限を緩める」という�
 |---|---|---|
 | `E_CAP_WRITER_NOT_READY` | 執筆の頭脳の CLI がない、またはログインしていない | [4.2](#42-cli-型の頭脳を使えるようにする)。または執筆の頭脳を切り替える（[brains.md](brains.md)） |
 | `E_CAP_LLM_LOCAL_MISSING` | ローカルの頭脳が未設定か、推論サーバーに届かない | [4.4](#44-ローカルの頭脳openai-互換の推論サーバー) |
-| `E_CAP_L1_PROBE_FAILED` | L1 の試験に失敗した（`bwrap` がない、ユーザー名前空間が使えない など。失敗した項目が出ます） | `bwrap` を入れる。WSL2 でも同じ。直せないときは Docker 版 |
+| `E_CAP_L1_PROBE_FAILED` | L1 の試験に失敗した（`bwrap` がない、ユーザー名前空間が使えない など。失敗した項目が出ます） | `bwrap` とユーザー名前空間を使える環境か確認する。Docker でも同じ試験が走ります |
 | `E_CAP_ROUTE_NO_L1` | macOS のネイティブ版には L1 がない | Docker 版を使う |
 | `E_RESEARCH_NO_WEB` | 「Web で調べる」を選んだが、選んだ頭脳では検索できない | 資料の方式にする、推奨の構成にする、Codex CLI を用意する（[workflows/blog-article.md](workflows/blog-article.md)） |
 | `E_RESEARCH_NEEDS_MATERIALS` | 資料の方式なのに資料が 0 件 | 資料を添える（[workflows/blog-article.md](workflows/blog-article.md)） |

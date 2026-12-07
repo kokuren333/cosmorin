@@ -3,7 +3,8 @@ services:
   cosmorin:
     volumes:
       - type: bind
-        source: "${COSMORIN_CODEX_DIR:-${HOME}/.codex}"
-        target: /var/lib/cosmorin-cli/.codex
+        source: "${COSMORIN_CODEX_DIR:-${HOME}/.codex}/auth.json"
+        target: /var/lib/cosmorin-cli/.codex/auth.json
+        read_only: true
         bind:
           create_host_path: false

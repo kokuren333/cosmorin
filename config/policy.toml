@@ -1,4 +1,4 @@
-chat_mode_floor = "auto"
+chat_mode_floor = "manual"
 router_stage = 0
 approval_ttl_hours = 24
 approval_required = ["escalation", "budget", "workflow_activation", "publish", "deploy", "irreversible"]

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+services:
+  cosmorin:
+    volumes:
+      - type: bind
+        source: "${COSMORIN_AGY_DIR:-${HOME}/.gemini/antigravity-cli}/antigravity-oauth-token"
+        target: /var/lib/cosmorin-cli/.gemini/antigravity-cli/antigravity-oauth-token
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${COSMORIN_AGY_SCOPE_DIR:-${HOME}/.config/antigravity}/credential-user-scope"
+        target: /var/lib/cosmorin-cli/.config/antigravity/credential-user-scope
+        read_only: true
+        bind:
+          create_host_path: false

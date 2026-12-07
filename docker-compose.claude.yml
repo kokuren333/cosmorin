@@ -3,7 +3,8 @@ services:
   cosmorin:
     volumes:
       - type: bind
-        source: "${COSMORIN_CLAUDE_DIR:-${HOME}/.claude}"
-        target: /var/lib/cosmorin-cli/.claude
+        source: "${COSMORIN_CLAUDE_DIR:-${HOME}/.claude}/.credentials.json"
+        target: /var/lib/cosmorin-cli/.claude/.credentials.json
+        read_only: true
         bind:
           create_host_path: false

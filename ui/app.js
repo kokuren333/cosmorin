@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-import {api, onAuthRequired} from "./lib/api.js";
+import {api, ApiError, onAuthRequired} from "./lib/api.js";
 import {badge, button, choose, el, linkTo, routeHash, routeTo} from "./lib/dom.js";
 import {agyQuota, brainSettings, pickerUsage} from "./lib/brains.js";
 import {templates, VERSION} from "./lib/config.js";
@@ -469,17 +469,20 @@ function paintEnginePower(control) {
   const engine = config?.enginePower;
   if (!control || !engine?.control) return;
   const [label, action] = engineStates[engine.state];
-  const state = engine.control.available ? action : "エンジン操作には管理者による初回設定が必要です";
+  const state = engine.control.available ? action : (engine.control.profile === "local" ?
+    "config/local.toml のエンジン操作コマンドを確認してください" : "エンジン操作には管理者による初回設定が必要です");
   const memory = engine.gpu_memory_mib == null ? "" : ` · GPU ${engine.gpu_memory_mib.toLocaleString("ja-JP")} MiB`;
   control.dataset.state = engine.state;
   control.lastElementChild.textContent = label;
   control.title = state + memory;
   control.setAttribute("aria-label", state + memory);
-  control.disabled = enginePending || !engine.control.available || !["on", "off", "starting"].includes(engine.state);
+  control.disabled = enginePending || engine.in_progress || !engine.control.available ||
+    !["on", "off", "starting"].includes(engine.state);
 }
 
 function updateEnginePower(session, data) {
   if (session !== config || !session) return;
+  if (data.error && data.error !== session.enginePower?.error) report(new ApiError(503, data));
   const supported = Boolean(session.enginePower?.control);
   session.enginePower = data;
   if (supported !== Boolean(data?.control)) drawTopbar();
@@ -515,7 +518,7 @@ async function changeEnginePower() {
     const current = await api("/api/engine-power");
     updateEnginePower(session, current);
     if (config !== session || current.control?.profile !== previous.control.profile ||
-        current.state !== previous.state || !current.control.available) return;
+        current.state !== previous.state || !current.control.available || current.in_progress) return;
     const stop = current.state !== "off";
     if (stop) {
       const {local_turns, workflow_runs} = current.activity;

@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="assets/brand/app-icon.png" width="96" height="96" alt="Cosmorin のアプリアイコン（青いチップから 4 本の線が伸びるピクセルアート）">
-</p>
-
 <h1 align="center">Cosmorin</h1>
 
 <p align="center">
@@ -10,8 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <a href="#ライセンス"><img alt="Brand assets: separate license" src="https://img.shields.io/badge/brand%20assets-separate%20license-lightgrey"></a>
+  <a href="LICENSE">Apache-2.0</a>
 </p>
 
 Cosmorin は、自分のコンピューターで動かす **個人用の AI ワークベンチ** です。
@@ -25,9 +20,10 @@ Cosmorin は、自分のコンピューターで動かす **個人用の AI ワ�
 > **artifact** you can reopen, edit and partially re-run, and lets you
 > **bring your own brain**: official CLIs (Claude Code, Codex, Antigravity) under
 > your own login, any OpenAI-compatible API, or a local OpenAI-compatible server.
-> Outbound traffic is checked before it leaves, and a Secret mode keeps a chat
-> entirely on your machine. The UI and docs are in Japanese.
-> Code is Apache-2.0; brand assets are licensed separately (see [License](#ライセンス)).
+> Manual and Secret are the public chat modes. Secret restricts chat to your
+> configured local inference server. Egress screening helps catch accidental sends
+> on covered paths. See [Security](SECURITY.md) for the boundaries. The UI and docs
+> are in Japanese.
 
 ---
 
@@ -54,7 +50,7 @@ Cosmorin は、自分のコンピューターで動かす **個人用の AI ワ�
   </tr>
 </table>
 
-### スマートフォン（PWA）
+### スマートフォン
 
 <table>
   <tr>
@@ -69,7 +65,7 @@ Cosmorin は、自分のコンピューターで動かす **個人用の AI ワ�
     <td valign="middle">
       ホームのサーバーで動かしたまま、<br>
       スマートフォンからは Tailscale 経由で<br>
-      PWA として開けます。<br>
+      ブラウザで開けます。<br>
       インターネットには公開しません。<br>
       → <a href="docs/remote-access.md">remote-access.md</a>
     </td>
@@ -106,14 +102,28 @@ Cosmorin は、自分のコンピューターで動かす **個人用の AI ワ�
 
 → [docs/brains.md](docs/brains.md)
 
-### 4. 外へ出るものを止めるしくみ
+### 4. 外部への送信を制御するしくみ
 
-- **シークレットモード**: そのチャットでは、外部への送信を伴う機能がすべて止まります。頭脳はローカルの推論サーバーに固定され、「Web で調べる」や他の AI への依頼も使えません。クラウドの頭脳から黙ってローカルに切り替えることはしません。→ [docs/secret-mode.md](docs/secret-mode.md)
-- **送信前の検査**: CLI 型の頭脳、「Web で調べる」、他の AI への依頼、ワークフローのクラウドの工程に送る内容に、メールアドレス、ホームディレクトリのパス、認証情報らしい文字列などが含まれていると、送信を止めます。※ API 型の頭脳とのチャットは、この検査の対象外です。
+公開版のチャットには **マニュアル（既定）** と **シークレット** があります。
+マニュアルでは、利用者が Web 検索や委任を選びます。開発版の Auto ルーターは公開版で無効です。
+頭脳の既定値 `cli:auto` は、インストール済み CLI を優先順に選ぶ別の設定です。
+
+- **シークレットモード**: 頭脳は設定済みのローカル推論サーバーに固定され、Cosmorin の Web 検索・委任・クラウド工程を拒否します。→ [docs/secret-mode.md](docs/secret-mode.md)
+- **送信前の検査**: CLI 型の頭脳、「Web で調べる」、他の AI への依頼、ワークフローのクラウドの工程に送る内容に、メールアドレス、ホームディレクトリのパス、認証情報らしい文字列など、登録済みのパターンに当たる送信を止めます。対象経路の誤送信を減らすベストエフォートの対策です。API 型の頭脳との通常チャットは検査対象外です。
 - **非公開の成果物**を参照したチャットは、それ以降ローカルの頭脳だけで回答します。
 - サーバーは `127.0.0.1` だけで待ち受け、インターネットには公開しません。
 
-> **どこまでが手元で完結するか**: 頭脳にローカルの推論サーバーだけを使うとき（シークレットモードを含む）は、会話はこのコンピューターの外に出ません。**CLI 型・API 型の頭脳を使うときは、会話の内容がその頭脳の会社や API に送られます。** 頭脳ごとに何が送られるかは [docs/brains.md の 7](docs/brains.md#7-外に送られるもの) にまとめてあります。
+ローカルの頭脳は、信頼できる推論サーバーを自分の機材で動かして使います。
+**CLI 型・API 型の頭脳を使うと、回答に必要な会話が提供元へ送られます。** [送信先と送信内容](docs/brains.md#7-外に送られるもの)
+
+### 5. CLI の認証情報は自分で管理する
+
+CLI 型の頭脳は本人が公式 CLI にログインして使います。Cosmorin 本体は CLI の
+認証情報を読み取り・複写・更新せず、各 CLI が自分の認証情報を扱います。
+Docker では使用する CLI のログインファイルを読み取り専用で共有します。
+設定ディレクトリはパスワードと同様に扱い、権限を緩めないでください。
+Cosmorin 本体はテレメトリを送信しません。各 CLI と API の送信先での処理は提供元の設定と規約に従います。
+[セキュリティ上の境界と運用](SECURITY.md)
 
 ---
 
@@ -129,16 +139,16 @@ Cosmorin は、自分のコンピューターで動かす **個人用の AI ワ�
 > ```
 
 ```sh
-git clone <公開リポジトリの URL> cosmorin
-cd cosmorin
+# このリポジトリをダウンロードまたは clone し、そのルートで実行
 
 # 1. 設定ファイルを作る（config/local.toml は自分用。リポジトリには含めない）
-cp config/orch.toml config/local.toml
+(umask 077; cp -n config/orch.toml config/local.toml)
 
 # 2. ログイン用のトークンを作り、config/local.toml の [auth] token に書く
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 
-# 3. 起動して、状態を確かめる
+# 3. ホストの一般ユーザーの UID・GID で起動する
+export COSMORIN_UID="$(id -u)" COSMORIN_GID="$(id -g)"
 docker compose up --build -d
 docker compose exec cosmorin orch doctor
 ```
@@ -149,8 +159,9 @@ docker compose exec cosmorin orch doctor
 token = "…"   # 2. で表示された文字列に置き換える
 ```
 
-ブラウザで `http://127.0.0.1:8000/` を開き、トークンでログインします。続けて **設定 → 頭脳** で頭脳を 1 つ用意してください（CLI のログイン、API キー、ローカルの推論サーバーのどれか）。
+ブラウザで `http://127.0.0.1:8000/` を開き、トークンでログインします。続けて **設定 → 頭脳** で頭脳を 1 つ用意してください。CLI を選ぶなら、先にホストでログインし、対応する [Docker オーバーレイ](docs/docker.md#use-your-cli-login) を付けて起動します。API キーまたはローカルの推論サーバーでも使えます。
 
+- ローカルの頭脳を選択中に、推論サーバーの起動・停止をトップバーから操作できます。 [エンジン電源の設定](docs/brains.md#8-ローカルエンジンの電源操作)
 - 詳しい手順、Linux に直接入れる方法、頭脳の設定、`orch doctor` の読み方 → **[docs/setup.md](docs/setup.md)**
 - スマートフォンから使う（Tailscale）、離れたサーバーに SSH でつなぐ → **[docs/remote-access.md](docs/remote-access.md)**
 
@@ -165,8 +176,8 @@ token = "…"   # 2. で表示された文字列に置き換える
 | | ベーシック | 推奨 | 上級 |
 |---|---|---|---|
 | 向いている人 | 頭脳を 1 つだけ用意した人。まず試したい人 | Codex CLI と Claude Code CLI の両方を使える人 | 時間と利用枠をかけて、いちばん丁寧に作りたい人 |
-| 頭脳 | 選んだ 1 つを全工程に | 調査 = Codex CLI、執筆 = Claude Code CLI（既定の執筆の頭脳） | 推奨に加え、構成にローカルの頭脳、表に Claude Code · Sonnet |
-| 調査 | 頭脳が検索できれば Web、できなければ自分の資料 | Web（自分の資料の方式も選べる） | Web（最大 3 枠を並行＋追加調査） |
+| 頭脳 | 選んだ 1 つを全工程に | 調査 = Codex CLI、執筆 = Claude Code CLI（既定の執筆の頭脳） | 推奨に加え、構成にローカルの頭脳（執筆の頭脳に切替可）、表に Claude Code · Sonnet |
+| 調査 | 頭脳が検索できれば Web、できなければ自分の資料 | Web（自分の資料の方式も選べる） | Web（最大 3 枠＋用語・主張の追加調査） |
 | 検査 | 標準 | 標準 | 詳細（主張の裏付けの追加調査） |
 
 - 起動画面の「自動」は、推奨の準備ができていれば推奨、そうでなければベーシックを選びます。
@@ -183,15 +194,17 @@ token = "…"   # 2. で表示された文字列に置き換える
 
 | 区分 | 内容 |
 |---|---|
-| **確認済み** | **Linux 上の Docker** での起動・ログイン・チャット・ワークフローの画面表示（上のスクリーンショットはこの環境で撮影） |
-| **実験的** | Linux への直接の導入（Python + systemd）、WSL2、Docker Desktop（Windows・macOS）。手順は文書にありますが、公開版としての動作は確かめていません |
-| **環境しだい** | ブログ記事ワークフローの L1（`bubblewrap`）。ユーザー名前空間を作れない環境では `E_CAP_L1_PROBE_FAILED` になります。必ず `orch doctor` の `exec.l1` を確かめてください |
+| **確認済み** | Linux の Docker Engine で公開プロファイルの起動・トークンログイン・頭脳一覧と `orch doctor`。スクリーンショットは Linux の隔離された公開版プレビューで撮影 |
+| **確認済み** | Linux に直接入れた公開スナップショットでローカル頭脳のチャットとエンジン電源操作（検証用 HTTP 推論サーバー） |
+| **未検証** | WSL2、Windows・macOS の Docker Desktop、Linux 常駐用の systemd ユーザーユニット |
+| **環境しだい** | ブログ記事ワークフローには L1（`bubblewrap`）が必要です。確認した Linux Docker 既定の権限では `E_CAP_L1_PROBE_FAILED` で実行が止まります。`orch doctor` で `exec.l1` を確かめてください |
 | **対象外** | Windows に直接入れる版、macOS のネイティブ版でのブログ記事ワークフロー（「Docker 版で利用可」と表示して止まります） |
 
 ### ロードマップ（予定であり、約束ではありません）
 
 - 実行環境ごとの動作確認を増やし、上の表を更新する
-- ワークフローの専門工程（調査・執筆など）への Antigravity CLI の割当て（現在は、チャットの頭脳としての利用と、チャットから起動したワークフローの汎用工程（構成など）を選んだ頭脳で動かすことに対応）
+- パック管理と署名済みの記事パック。この配布では記事テンプレートを直接同梱しています
+- ワークフローの頭脳としての Antigravity CLI への対応（現在はチャットの頭脳としてのみ）
 - 資料として受け付ける形式の追加（現在は貼り付け・`.md`・`.txt`）
 - macOS のネイティブ版での隔離のしくみ（需要を確かめてから判断）
 
@@ -202,29 +215,11 @@ token = "…"   # 2. で表示された文字列に置き換える
 ## ライセンス
 
 - **コード・設定・文書・プロンプト**: [Apache License 2.0](LICENSE)
-- **ブランド素材**（`assets/brand/` のアプリアイコン、kuma の三面解説図など）: **Apache-2.0 の対象外**です。条件は [ASSETS.md](ASSETS.md) と [NOTICE](NOTICE) を見てください。
-  - kuma の三面解説図は、CC BY で公開されている kuma の 3D モデルの派生です。**CC BY（上流のモデル）と、Cosmorin のブランド素材の条件（`LicenseRef-Cosmorin-Brand-Assets`）の 2 層**の条件に従います。
-  - Cosmorin のブランド素材の条件が掛かるのは、Cosmorin で加えた部分（三面の構成・描き起こし・説明）と、「Cosmorin」の名前・公式のキャラクターとしての名乗りだけです。kuma のモデル・造形そのものは、上流から CC BY の条件で誰でも使えます。この条件は、CC BY が与える権利を制限しません。
-  - フォークする場合は、ブランド素材を差し替えることをおすすめします。
+- このスナップショットの既定の話者名は **kuma** です。ブランド画像を配布する場合は、素材に付属する個別の利用条件と帰属表示に従ってください。
 
 ---
 
 ## クレジット
-
-### kuma
-
-既定のキャラクター「kuma」は、CC BY で公開されている 3D モデルをもとにしています。
-
-<!-- 帰属表示の行: 正本は assets/brand/ATTRIBUTION.txt。下の行は正本と一字違わず一致させること（公開前の検査 L-7）。<作品名>・<作者の表示名>・<版> は上流のページの表示を写して確定する。 -->
-```
-kuma 3D model "character_rig_v02" by @wangoroge333 / Slop Press (https://sloppress-hub.pages.dev/creators#bear-model), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Adapted by Cosmorin into a three-view character sheet and icons.
-```
-
-（日本語）kuma の 3D モデル「character_rig_v02」（作者: @wangoroge333 / Slop Press、https://sloppress-hub.pages.dev/creators#bear-model）は CC BY 4.0 で公開されています。Cosmorin では、このモデルをもとに三面解説図を描き起こし、説明を加えました。
-
-<p align="center">
-  <img src="assets/brand/kuma-three-view.png" width="560" alt="kuma の三面解説図。白い体、頭のリング、翼を持つ、脚のない浮遊するくまのキャラクターを正面・側面・背面から描いたもの">
-</p>
 
 ### 推論エンジンについて
 
