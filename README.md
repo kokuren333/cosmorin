@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/brand/app-icon.png" width="120" alt="Cosmorin のアプリアイコン">
+</p>
+
 <h1 align="center">Cosmorin</h1>
 
 <p align="center">
@@ -196,8 +200,9 @@ token = "…"   # 2. で表示された文字列に置き換える
 |---|---|
 | **確認済み** | Linux の Docker Engine で公開プロファイルの起動・トークンログイン・頭脳一覧と `orch doctor`。スクリーンショットは Linux の隔離された公開版プレビューで撮影 |
 | **確認済み** | Linux に直接入れた公開スナップショットでローカル頭脳のチャットとエンジン電源操作（検証用 HTTP 推論サーバー） |
+| **確認済み** | 同梱のブログ記事ワークフローを、Linux に直接入れた公開版と Linux の Docker Engine の両方で最後まで実行。固定したモデル応答を使った E2E 試験で、それぞれ23個のプログラムノードが完了 |
 | **未検証** | WSL2、Windows・macOS の Docker Desktop、Linux 常駐用の systemd ユーザーユニット |
-| **環境しだい** | ブログ記事ワークフローには固定版 Wasmtime と WASI 資産が必要です。ホストで使う場合は `python3 -I scripts/fetch_wasi_runtime.py` を実行してから、`orch doctor` で `exec.l1` を確かめてください |
+| **環境しだい** | Docker イメージには固定版 Wasmtime と WASI 資産が同梱されています。ホストに直接入れる場合は、[セットアップ手順](docs/setup.md#32-起動まで)に沿って固定版 Wasmtime を入れ、`python3 -I scripts/fetch_wasi_runtime.py` で同梱の WASI 資産を展開し、`orch doctor` で `exec.l1` を確かめてください |
 | **対象外** | Windows に直接入れる版 |
 
 ### ロードマップ（予定であり、約束ではありません）
