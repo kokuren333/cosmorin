@@ -190,6 +190,8 @@ token = "…"   # 2. で表示された文字列に置き換える
 
 → **[docs/workflows/blog-article.md](docs/workflows/blog-article.md)**
 
+文体を自分で作る場合は [文体パックの作り方](docs/style-packs.md) を参照してください。
+
 ---
 
 ## 状況（何を確かめたか）

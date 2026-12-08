@@ -75,6 +75,7 @@ include = [
     "orch_core/workflow_brain.py",
     "orch_core/doctor.py",
     "platform/brain-kinds.toml",
+    "docs/style-packs.md",
     "docs/workflows/blog-article.md",
     "styles/starter/v1/exemplars/01-opening.md",
     "styles/starter/v1/pack.yaml",
