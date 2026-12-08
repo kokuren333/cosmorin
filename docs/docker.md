@@ -30,10 +30,6 @@ docker compose up --build -d
 docker compose exec cosmorin orch doctor
 ```
 
-The Docker image includes the pinned Wasmtime runtime and WASI assets for the
-bundled blog article workflow. The `exec.l1` check in the container's
-`orch doctor` output verifies the bundled assets and runs a launch probe.
-
 Open `http://127.0.0.1:8000/` and sign in with your token. The published port is
 on the host loopback. To change it, set `COSMORIN_PORT` before running Compose.
 Compose sets the internal listener and port for the public profile.
@@ -117,3 +113,5 @@ are installed on the same host.
 On the host, run `tailscale serve --bg 8000` using the published port you chose.
 Open the HTTPS URL it reports from your phone on the same tailnet, and sign in
 with the Cosmorin token.
+
+The bundled article workflow runs its helpers in a dedicated Wasmtime process. Use `orch doctor` to check the bundled WASI assets and launch probe.

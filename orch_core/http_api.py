@@ -273,12 +273,23 @@ class Application:
         if not path and method == "GET":
             archived = choice(query.get("archived", ["0"])[-1], {"0", "1"}, "archived") == "1"
             workflow_class = choice(query.get("class", ["user"])[-1], {"user", "platform"}, "workflow class")
-            return Reply(200, self.registry.list(archived, workflow_class=workflow_class))
+            manage = choice(query.get("manage", ["0"])[-1], {"0", "1"}, "manage") == "1"
+            return Reply(200, self.registry.list(archived, workflow_class=workflow_class, manage=manage))
+        if not path and method == "POST":
+            format_name = choice(query.get("format", [None])[-1], {"json", "yaml", "yml"}, "workflow format")
+            data = request.read_body(MAX_BODY, "application/octet-stream")
+            return Reply(201, self.registry.install(format_name, data, "owner"))
         if not path:
             raise ApiError(404, "not_found")
         name, *rest = path
         if not rest and method == "GET":
             return Reply(200, self.registry.show(name))
+        if not rest and method == "DELETE":
+            self.registry.delete(name)
+            return Reply(204)
+        if rest == ["deactivate"] and method == "POST":
+            self.registry.deactivate(name)
+            return Reply(204)
         if rest == ["readiness"] and method == "GET":
             from . import workflow_configurations as configurations
             mode = mode_value(query.get("mode", ["normal"])[-1])
@@ -367,6 +378,7 @@ class Application:
             with self.store.connection() as db:
                 spec = self.store.run(db, run_id)["template_json"]
                 workflow = Workflow(parse_json(spec))
+                run["rerun_available"] = self.registry.rerun_error(db, run["template_id"], run["workflow_version"]) is None
                 storage = gateway.storage_available(self.config)
                 for name, node in run["nodes"].items():
                     definition = workflow.nodes[name]
@@ -392,7 +404,7 @@ class Application:
                      if workflow.nodes[name].get("optional") and node["state"] == "failed"]
             if notes:
                 run["notes"] = notes
-            run["rework"] = rework_options(workflow, run, contract)
+            run["rework"] = rework_options(workflow, run, contract) if run["rerun_available"] else None
             run["node_order"] = list(workflow.nodes)
             run["artifact_bases"] = {name: info["base"] for name, info in workflow.artifacts.items()}
             style_fields = ("style_pack", "style_sha", "style_excluded")

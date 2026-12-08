@@ -580,6 +580,11 @@ svg { flex: none; }
 .progress-card[data-state=interrupted], .progress-card[data-state=cancelled] { gap: 2px; }
 .artifact-provenance { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 12px; overflow-wrap: anywhere; }
 .workflow-version { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-width: 0; }
+.workflow-manager input[type="file"] { max-width: 100%; }
+.workflow-manager .workflow-version { grid-template-columns: minmax(0, 1fr) auto; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .workflow-manager .workflow-version { grid-template-columns: 1fr; }
+}
 .workflow-source { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 34rem; overflow: auto; }
 
 .mode-option { min-height: 52px; justify-content: flex-start; text-align: start; }

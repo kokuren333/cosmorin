@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-const CACHE = "orch-shell-v20";
+const CACHE = "orch-shell-v21";
 const ASSETS = new Set([
   "/",
   "/app.js",

@@ -26,7 +26,7 @@ export function render(root, {run, terminal, rerun, selectLog, openArtifact}) {
         el("div", {class: "actions"}, ...Object.keys(node.outputs ?? {}).map(output =>
           button(output, () => openArtifact(name, output), {"data-artifact": `${name}/${output}`}))),
         el("div", {class: "actions"}, button("ログを見る", () => selectLog(name)),
-          terminal ? button("このノードから再実行", () => rerun(name)) : null)));
+          terminal && run.rerun_available !== false ? button("このノードから再実行", () => rerun(name)) : null)));
   }));
   if (focused) [...root.querySelectorAll("[data-node]")].find(item => item.dataset.node === focused)
     ?.querySelector("summary").focus({preventScroll: true});

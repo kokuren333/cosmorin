@@ -28,28 +28,110 @@ async function showReadiness(target, signal) {
 export async function mount(root, context) {
   if (context.id) return details(root, context);
   const {signal, newChat, edition} = context;
-  const load = archived => api(`/api/workflows?archived=${Number(archived)}`, {signal});
+  const load = archived => api(`/api/workflows?manage=1&archived=${Number(archived)}`, {signal});
   const section = el("section", {class: "column view-column stack"}, el("h1", {}, "ワークフロー"));
+  const catalog = el("div", {class: "stack"});
+  const manager = management(context, draw);
+  section.append(manager.element, catalog);
   root.replaceChildren(section);
-  const [list, archived] = await Promise.all([load(false), load(true)]);
-  if (signal.aborted) return;
-  const readiness = edition === "public" && list.some(template => template.id === "research-article-ja" && template.active_version)
-    ? el("div", {"aria-live": "polite"}, el("small", {}, "準備状況を確認しています…")) : null;
-  const cards = list.map(template => el("div", {class: "stack"},
-    template.active_version ? button([
-      chip(Object.values(template.inputs).some(spec => spec.type === "worker") ? "worker" : "launch", 32),
-      el("strong", {}, template.title), el("small", {}, template.description),
-      el("small", {}, templateSummary(template)),
-      el("span", {class: "badge", "data-state": template.secret === "feasible" ? "succeeded" : null}, statuses[template.secret]),
-    ], () => newChat({template, focus: true}), {class: "workflow-tile", "data-template": template.id}) : null,
-    template.id === "research-article-ja" ? readiness : null,
-    linkTo("workflows", template.id, template.active_version ? `${template.title} の版と契約` : template.title)));
-  section.append(cards.length ? el("div", {class: "workflow-grid"}, cards)
-    : el("div", {class: "empty-state"}, chip("launch", 64), el("p", {}, "利用できるワークフローはありません")));
-  if (archived.length) section.append(el("details", {class: "surface"},
-    el("summary", {}, "アーカイブ"),
-    el("ul", {class: "list"}, archived.map(template => el("li", {}, linkTo("workflows", template.id, template.title))))));
-  if (readiness) await showReadiness(readiness, signal);
+
+  async function draw() {
+    const [installed, archived] = await Promise.all([load(false), load(true)]);
+    if (signal.aborted) return;
+    manager.draw([...installed, ...archived].filter(template => template.versions));
+    const showArticleReadiness = edition === "public" && installed.some(
+      template => !template.internal && template.id === "research-article-ja" && template.active_version);
+    const readiness = showArticleReadiness
+      ? el("div", {"aria-live": "polite"}, el("small", {}, "準備状況を確認しています…")) : null;
+    const cards = installed.filter(template => !template.internal).map(template => el("div", {class: "stack"},
+      template.active_version ? button([
+        chip(Object.values(template.inputs).some(spec => spec.type === "worker") ? "worker" : "launch", 32),
+        el("strong", {}, template.title), el("small", {}, template.description),
+        el("small", {}, templateSummary(template)),
+        el("span", {class: "badge", "data-state": template.secret === "feasible" ? "succeeded" : null}, statuses[template.secret]),
+      ], () => newChat({template, focus: true}), {class: "workflow-tile", "data-template": template.id}) : null,
+      template.id === "research-article-ja" ? readiness : null,
+      linkTo("workflows", template.id, template.active_version ? `${template.title} の版と契約` : template.title)));
+    const archivedLinks = archived.filter(template => !template.internal);
+    catalog.replaceChildren(cards.length ? el("div", {class: "workflow-grid"}, cards)
+      : el("div", {class: "empty-state"}, chip("launch", 64), el("p", {}, "利用できるワークフローはありません")));
+    if (archivedLinks.length) catalog.append(el("details", {class: "surface"},
+      el("summary", {}, "アーカイブ"),
+      el("ul", {class: "list"}, archivedLinks.map(template => el("li", {},
+        linkTo("workflows", template.id, template.title))))));
+    if (readiness) await showReadiness(readiness, signal);
+  }
+  await draw();
+}
+
+function management({signal, ask, refreshTemplates, refreshWaiting}, reload) {
+  const rows = el("ul", {class: "list"});
+  const feedback = el("div");
+  const picker = el("input", {type: "file", accept: ".yaml,.yml,.json", "aria-label": "テンプレートファイル"});
+  const install = button("インストール", async () => {
+    const file = picker.files[0];
+    const format = file?.name.split(".").at(-1).toLowerCase();
+    if (!["yaml", "yml", "json"].includes(format)) {
+      feedback.replaceChildren(notice("YAML または JSON のテンプレートファイルを選択してください。", true));
+      return;
+    }
+    await change(async () => {
+      const result = await api(`/api/workflows?format=${format}`, {binary: file, signal});
+      picker.value = "";
+      return `${result.title} の v${result.active_version} をインストールして有効にしました。`;
+    });
+  }, {class: "primary", disabled: true});
+  const element = el("details", {class: "surface workflow-manager"},
+    el("summary", {}, "ワークフロー管理"),
+    el("div", {class: "stack"}, el("div", {class: "actions"}, picker, install), feedback, rows));
+  picker.addEventListener("change", () => { install.disabled = !picker.files.length; });
+
+  let busy = false;
+  async function change(operation) {
+    if (busy) return;
+    busy = true;
+    picker.disabled = install.disabled = true;
+    rows.querySelectorAll("button").forEach(action => { action.disabled = true; });
+    feedback.replaceChildren();
+    try {
+      const message = await operation();
+      if (signal.aborted) return;
+      feedback.replaceChildren(notice(message));
+      await Promise.all([reload(), refreshTemplates(), refreshWaiting()]);
+    } catch (error) {
+      if (!signal.aborted) feedback.append(notice(error.message, true));
+    } finally {
+      busy = false;
+      picker.disabled = false;
+      install.disabled = !picker.files.length;
+      rows.querySelectorAll("button").forEach(action => { action.disabled = false; });
+    }
+  }
+
+  function draw(workflows) {
+    rows.replaceChildren(...workflows.map(({id, title, active_version: active, archived}) => {
+      const base = `/api/workflows/${encodeURIComponent(id)}`;
+      const status = archived ? "アーカイブ済み" : active ? "有効" : "無効";
+      return el("li", {class: "surface workflow-version", "data-managed-workflow": id},
+        el("div", {class: "stack"}, linkTo("workflows", id, title),
+          el("small", {}, `${id} · 有効版 ${active ? `v${active}` : "なし"} · ${status}`)),
+        el("div", {class: "actions"}, active && !archived ? button("無効にする", () => change(async () => {
+          await api(`${base}/deactivate`, {method: "POST", signal});
+          return `${title} を無効にしました。`;
+        })) : linkTo("workflows", id, archived ? "アーカイブを解除…" : "有効にする…"),
+        button("削除", async () => {
+          if (!await ask("ワークフローを削除しますか？",
+            `${title}（${id}）の登録済みの版をすべて削除します。過去の実行履歴と成果物は残ります。`, "削除")) return;
+          if (signal.aborted) return;
+          await change(async () => {
+            await api(base, {method: "DELETE", signal});
+            return `${title} を削除しました。`;
+          });
+        }, {class: "danger"})));
+    }));
+    if (!workflows.length) rows.append(el("li", {}, "インストール済みのワークフローはありません"));
+  }
+  return {element, draw};
 }
 
 function sourceDiff(diff) {

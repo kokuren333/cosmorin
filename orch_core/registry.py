@@ -3,6 +3,7 @@
 
 from copy import deepcopy
 from difflib import unified_diff
+from json import JSONDecodeError
 import logging
 from pathlib import Path
 import re
@@ -15,6 +16,7 @@ from . import gateway, workflow_configurations, workflow_defaults
 from .adapter import HUMAN_KINDS, PROTOCOL, enabled_kind, is_cloud
 from .schema import Invalid, encode, parse_json
 from .template import Workflow, apply_style_assets, digest, load_workflow
+from .wasm_program import TOOL_PREFIX, program_arguments, program_tool, tool_name
 from .workflow_contract import LOADER_VERSION, contract_view
 
 WORKFLOW_ID = re.compile(r"[a-z0-9][a-z0-9_-]*")
@@ -44,6 +46,9 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS workflow_active_history (
         workflow_id TEXT NOT NULL REFERENCES workflows(id), from_version INTEGER, to_version INTEGER NOT NULL,
         approval_id TEXT, changed_by TEXT NOT NULL, ts REAL NOT NULL)""",
+    # An upload or deletion takes precedence over future scans of the shipped templates.
+    """CREATE TABLE IF NOT EXISTS workflow_installations (
+        workflow_id TEXT PRIMARY KEY, deleted_through INTEGER)""",
     APPROVAL_SCHEMA,
     """CREATE INDEX IF NOT EXISTS policy_approvals_target ON policy_approvals(target_id,state,created_at)""",
 ]
@@ -148,6 +153,8 @@ class Registry:
         if only is not None and not WORKFLOW_ID.fullmatch(only):
             raise RegistryError(404, "workflow_not_found")
         root = (getattr(self.config, "platform_root", None) or ROOT) if platform_class else self.config.templates
+        with self.store.connection() as db:
+            managed = {row["workflow_id"] for row in db.execute("SELECT workflow_id FROM workflow_installations")}
         grouped = {}
         for path in sorted(root.iterdir()) if root.is_dir() else ():
             match = SOURCE_NAME.fullmatch(path.stem)
@@ -158,7 +165,7 @@ class Registry:
             if not platform_class and name.startswith("delegate-"):
                 self.log_source_issue(name, "invalid", "reserved platform workflow ID")
                 continue
-            if self.config.profile.workflow_enabled(name) and (only is None or only == name):
+            if name not in managed and self.config.profile.workflow_enabled(name) and (only is None or only == name):
                 grouped.setdefault(name, []).append(path)
         identity = git_identity(root, exec_path=self.config.adapter_path)
         results = {}
@@ -181,6 +188,8 @@ class Registry:
                     status, detail = "invalid", f"{path.name}: {error}"
                     self.log_source_issue(name, status, detail)
             with self.store.connection(write=True) as db:
+                if db.execute("SELECT 1 FROM workflow_installations WHERE workflow_id=?", (name,)).fetchone():
+                    continue
                 prior = db.execute("SELECT class FROM workflows WHERE id=?", (name,)).fetchone()
                 if prior is not None and prior["class"] != workflow_class:
                     detail = "workflow_class_conflict"
@@ -202,19 +211,19 @@ class Registry:
                         else:
                             internal = workflow.internal
                         continue
-                    db.execute("""INSERT INTO workflow_versions(workflow_id,version,definition_sha,spec_json,
-                                  source_json,source_path,source_commit,source_dirty,loader_version,state,created_at)
-                                  VALUES (?,?,?,?,?,?,?,?,?,'draft',?)""",
-                               (name, version, workflow.sha, encode(workflow.spec), encode(source), path.name,
-                                identity["commit"], identity["dirty"], LOADER_VERSION, now))
-                    if not platform_class and self.active(db, name) is None:
+                    self.register_version(db, workflow, source, path.name, identity, now)
+                    if not platform_class and self.active(db, name) is None and not db.execute(
+                        "SELECT 1 FROM workflow_active_history WHERE workflow_id=? LIMIT 1", (name,)
+                    ).fetchone():
                         self.set_active(db, name, None, version, None, "bootstrap", now)
                     internal = workflow.internal
                 db.execute("""UPDATE workflows SET source_status=?,source_detail=?,updated_at=?,
                               internal=COALESCE(?,internal) WHERE id=?""", (status, detail, now, internal, name))
             results[name] = {"status": status, "detail": detail}
         with self.store.connection(write=True) as db:
-            rows = db.execute("SELECT id FROM workflows WHERE class=? AND (? IS NULL OR id=?)", (workflow_class, only, only)).fetchall()
+            rows = db.execute("""SELECT id FROM workflows WHERE class=? AND (? IS NULL OR id=?)
+                                 AND id NOT IN (SELECT workflow_id FROM workflow_installations)""",
+                              (workflow_class, only, only)).fetchall()
             for row in rows:
                 name = row["id"]
                 if name not in grouped:
@@ -225,6 +234,99 @@ class Registry:
             raise RegistryError(404, "workflow_not_found")
         return results
 
+    @staticmethod
+    def register_version(db, workflow, sources, main, identity, now):
+        db.execute("""INSERT INTO workflow_versions(workflow_id,version,definition_sha,spec_json,
+                      source_json,source_path,source_commit,source_dirty,loader_version,state,created_at)
+                      VALUES (?,?,?,?,?,?,?,?,?,'draft',?)""",
+                   (workflow.id, workflow.spec["version"], workflow.sha, encode(workflow.spec),
+                    encode(sources), main, identity["commit"], identity["dirty"], LOADER_VERSION, now))
+
+    def install(self, format_name, data, actor):
+        try:
+            body = data.decode("utf-8")
+        except UnicodeError as error:
+            raise Invalid("workflow template must be UTF-8") from error
+        main = f"workflow.{format_name}"
+        sources = {}
+        with self.store.connection(write=True) as db:
+            try:
+                workflow = load_workflow(main, self.config, render_style=False, sources=sources, upload=body,
+                                         capabilities=lambda *key: gateway.capability(db, *key))
+            except gateway.GatewayError as error:
+                raise Invalid(error.code) from error
+            except JSONDecodeError as error:
+                raise Invalid(f"invalid workflow JSON at line {error.lineno}, column {error.colno}") from error
+            except (OSError, RecursionError) as error:
+                raise Invalid("workflow template could not be read") from error
+            name = workflow.id
+            if name.startswith("delegate-"):
+                raise Invalid("reserved platform workflow ID")
+            if not self.available(workflow.spec):
+                raise Invalid("workflow requires a node kind or capability disabled by the profile")
+            apply_style_assets(deepcopy(workflow.spec), self.config)
+            for node in workflow.nodes.values():
+                if "program" not in node["possible_kinds"] and not any(
+                    route["worker"]["kind"] == "program" for route in node["escalate"]
+                ):
+                    continue
+                try:
+                    entry, args = program_arguments(node["params"])
+                    for tool in [entry, *(tool_name(arg) for arg in args if arg.startswith(TOOL_PREFIX))]:
+                        program_tool(self.config.orch_tools, tool)
+                except ValueError as error:
+                    raise Invalid(f"{node['id']}: {error}") from error
+            prior = db.execute("SELECT class FROM workflows WHERE id=?", (name,)).fetchone()
+            if prior is not None and prior["class"] != "user":
+                raise RegistryError(409, "workflow_class_conflict")
+            latest = db.execute("SELECT MAX(version) FROM workflow_versions WHERE workflow_id=?", (name,)).fetchone()[0]
+            installation = db.execute("SELECT deleted_through FROM workflow_installations WHERE workflow_id=?",
+                                      (name,)).fetchone()
+            retired = installation["deleted_through"] if installation else None
+            version = latest + 1 if latest is not None else max(workflow.spec["version"], (retired or 0) + 1)
+            if version >= 2**63:
+                raise RegistryError(409, "workflow_version_limit")
+            workflow = Workflow(workflow.spec | {"version": version}, internal=workflow.internal)
+            while main in sources:
+                main = f"_{main}"
+            sources[main] = body
+            now = time()
+            db.execute("""INSERT INTO workflows(id,created_at,updated_at,source_status,internal)
+                          VALUES (?,?,?,'ok',?) ON CONFLICT(id) DO UPDATE SET archived=0,source_status='ok',
+                          source_detail=NULL,internal=excluded.internal""", (name, now, now, workflow.internal))
+            db.execute("INSERT OR IGNORE INTO workflow_installations(workflow_id) VALUES (?)", (name,))
+            self.register_version(db, workflow, sources, main, {"commit": None, "dirty": None}, now)
+            self.activate(name, version, actor, db=db)
+            return {"id": name, "title": workflow.spec["title"], "active_version": version,
+                    "definition_sha": workflow.sha}
+
+    def deactivate(self, name):
+        with self.store.connection(write=True) as db:
+            if self.workflow(db, name)["class"] != "user":
+                raise RegistryError(409, "platform_workflow_managed")
+            db.execute("DELETE FROM workflow_active WHERE workflow_id=?", (name,))
+            now = time()
+            db.execute("UPDATE workflows SET updated_at=? WHERE id=?", (now, name))
+            db.execute("""UPDATE policy_approvals SET state='cancelled',decided_at=? WHERE kind='workflow_activation'
+                          AND target_id=? AND state='pending'""", (now, name))
+            self.store.emit(db, "workflow", name, "deactivated")
+
+    def delete(self, name):
+        with self.store.connection(write=True) as db:
+            if self.workflow(db, name)["class"] != "user":
+                raise RegistryError(409, "platform_workflow_managed")
+            db.execute("""INSERT INTO workflow_installations(workflow_id,deleted_through)
+                          SELECT ?,COALESCE(MAX(version),0) FROM workflow_versions WHERE workflow_id=?
+                          ON CONFLICT(workflow_id) DO UPDATE SET deleted_through=
+                          MAX(COALESCE(deleted_through,0),excluded.deleted_through)""", (name, name))
+            db.execute("DELETE FROM workflow_active WHERE workflow_id=?", (name,))
+            db.execute("DELETE FROM workflow_active_history WHERE workflow_id=?", (name,))
+            db.execute("DELETE FROM workflow_versions WHERE workflow_id=?", (name,))
+            db.execute("DELETE FROM policy_approvals WHERE kind='workflow_activation' AND target_id=?", (name,))
+            workflow_defaults.delete(db, name)
+            db.execute("DELETE FROM workflows WHERE id=?", (name,))
+            self.store.emit(db, "workflow", name, "deleted")
+
     def replace_draft(self, name, version, expected_sha):
         if not re.fullmatch(r"[a-f0-9]{64}", expected_sha) or not 1 <= version < 2**63:
             raise Invalid("replacement requires a version and its current definition SHA-256")
@@ -232,7 +334,9 @@ class Registry:
         identity = git_identity(root, exec_path=self.config.adapter_path)
         with self.store.connection(write=True) as db:
             workflow_row = self.workflow(db, name)
-            if workflow_row["class"] != "user" or workflow_row["archived"]:
+            if (workflow_row["class"] != "user" or workflow_row["archived"] or db.execute(
+                "SELECT 1 FROM workflow_installations WHERE workflow_id=?", (name,)
+            ).fetchone()):
                 raise RegistryError(409, "workflow_draft_not_replaceable")
             previous = self.version(db, name, version)
             if (previous["state"] != "draft" or previous["published_at"] is not None
@@ -281,6 +385,20 @@ class Registry:
         row = db.execute("SELECT version FROM workflow_active WHERE workflow_id=?", (name,)).fetchone()
         return row["version"] if row else None
 
+    @staticmethod
+    def rerun_error(db, name, version):
+        if version is None:
+            return None
+        removed = db.execute("""SELECT 1 FROM workflow_installations
+                                WHERE workflow_id=? AND deleted_through>=?""", (name, version)).fetchone()
+        if removed:
+            return RegistryError(404, "template_not_found")
+        inactive = db.execute("""SELECT 1 FROM workflows w LEFT JOIN workflow_active a ON a.workflow_id=w.id
+                                  WHERE w.id=? AND w.class='user' AND a.version IS NULL""", (name,)).fetchone()
+        if inactive:
+            return RegistryError(409, "version_not_runnable")
+        return None
+
     def workflow(self, db, name):
         if not self.config.profile.workflow_enabled(name):
             raise RegistryError(404, "workflow_not_found")
@@ -308,7 +426,10 @@ class Registry:
             raise RegistryError(404, "template_not_found") from None
         if workflow_row["archived"]:
             raise RegistryError(409, "version_not_runnable")
-        selected = self.active(db, name) if version is None else version
+        active = self.active(db, name)
+        if active is None and workflow_row["class"] == "user":
+            raise RegistryError(409, "version_not_runnable")
+        selected = active if version is None else version
         row = self.version(db, name, selected)
         if row["state"] != "published":
             raise RegistryError(409, "version_not_runnable")
@@ -355,17 +476,25 @@ class Registry:
                 "SELECT * FROM workflow_active_history WHERE workflow_id=? ORDER BY ts DESC, rowid DESC", (name,))])
         return result
 
-    def list(self, archived=False, *, workflow_class="user"):
+    def display_version(self, db, name, active):
+        if active is not None:
+            return self.version(db, name, active)
+        return next((row for row in db.execute(
+            "SELECT * FROM workflow_versions WHERE workflow_id=? ORDER BY version DESC", (name,)
+        ) if self.available(parse_json(row["spec_json"]))), None)
+
+    def list(self, archived=False, *, workflow_class="user", manage=False):
         with self.store.connection() as db:
             db.execute("BEGIN")
             rows = db.execute("""SELECT w.*,a.version FROM workflows w LEFT JOIN workflow_active a ON a.workflow_id=w.id
-                                 WHERE w.archived=? AND w.class=? AND w.internal=0 ORDER BY w.id""", (int(archived), workflow_class)).fetchall()
+                                 WHERE w.archived=? AND w.class=? AND (w.internal=0 OR ?) ORDER BY w.id""",
+                              (int(archived), workflow_class, manage)).fetchall()
             visible = []
             for row in rows:
                 if not self.config.profile.workflow_enabled(row["id"]):
                     continue
                 try:
-                    version = self.version(db, row["id"], row["version"]) if row["version"] is not None else None
+                    version = self.display_version(db, row["id"], row["version"])
                 except RegistryError:
                     continue
                 visible.append(self.view(db, row, version))
@@ -375,8 +504,8 @@ class Registry:
         with self.store.connection() as db:
             db.execute("BEGIN")
             row = self.workflow(db, name)
-            selected = self.active(db, name) if version is None else version
-            record = self.version(db, name, selected) if selected is not None else None
+            record = (self.display_version(db, name, self.active(db, name)) if version is None
+                      else self.version(db, name, version))
             if source:
                 return {"files": parse_json(record["source_json"]), "main": record["source_path"]}
             return self.view(db, row, record, detailed=version is None)
@@ -477,7 +606,8 @@ class Registry:
         identity = f"pa_{uuid4().hex}"
         target_hash = self.target_hash(name, target, active)
         db.execute("""UPDATE policy_approvals SET state=CASE WHEN expires_at<=? THEN 'expired' ELSE 'stale' END,
-                      decided_at=? WHERE target_id=? AND state='pending'""", (now, now, name))
+                      decided_at=? WHERE kind='workflow_activation' AND target_id=? AND state='pending'""",
+                   (now, now, name))
         difference = self.diff(name, active, version, db=db)
         entry = {"version": version, "from_version": active, "diff": difference}
         db.execute("""INSERT INTO policy_approvals(id,kind,target_type,target_id,target_hash,params_json,
@@ -520,13 +650,16 @@ class Registry:
         self.store.emit(db, "workflow", name, "policy_approval", approval_id=identity, state=state)
         return None
 
+    def activate(self, name, version, actor, *, db):
+        request = self.request_activation(name, version, actor, db=db)
+        error = self.decide(request["approval_id"], "approve", request["target_hash"], actor, db=db)
+        if error:
+            raise error
+        return request | {"active_version": version}
+
     def activate_cli(self, name, version):
         with self.store.connection(write=True) as db:
-            request = self.request_activation(name, version, "cli", db=db)
-            error = self.decide(request["approval_id"], "approve", request["target_hash"], "cli", db=db)
-            if error:
-                raise error
-        return request | {"active_version": version}
+            return self.activate(name, version, "cli", db=db)
 
     @staticmethod
     def approval_row(db, identity):

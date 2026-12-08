@@ -31,20 +31,28 @@ def program_arguments(params):
     return entry, argv[1:]
 
 
+def program_tool(tools_dir, name):
+    path = PurePosixPath(name)
+    if not path.parts or path.is_absolute() or ".." in path.parts or "\\" in name:
+        raise ValueError("invalid program dependency path")
+    tools_dir = tools_dir.resolve()
+    source = (tools_dir / name).resolve()
+    if not source.is_relative_to(tools_dir) or not source.is_file():
+        raise ValueError("configured program tool does not exist")
+    return source
+
+
 def stage_program(params, tools_dir, scratch, readonly):
     from .providers import AdapterError
 
     entry, arguments = program_arguments(params)
     expected = params.get("program_hashes")
-    tools_dir = tools_dir.resolve()
 
     def stage(name):
-        path = PurePosixPath(name)
-        if not path.parts or path.is_absolute() or ".." in path.parts or "\\" in name:
-            raise AdapterError("bad_request", "invalid program dependency path")
-        source = (tools_dir / name).resolve()
-        if not source.is_relative_to(tools_dir) or not source.is_file():
-            raise AdapterError("bad_request", "configured program tool does not exist")
+        try:
+            source = program_tool(tools_dir, name)
+        except ValueError as error:
+            raise AdapterError("bad_request", str(error)) from error
         target = readonly / name
         target.parent.mkdir(parents=True, exist_ok=True)
         if expected is None:

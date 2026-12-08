@@ -27,7 +27,7 @@ DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config/orch.toml"
 DEFAULT_MODEL_STATE = DEFAULT_CONFIG.parents[1] / "data/model-state.json"
 
 
-def read_document(path, *, body=None):
+def read_document(path, *, body=None, max_yaml_size=None):
     if body is None:
         body = path.read_text(encoding="utf-8")
     if path.suffix == ".json":
@@ -39,12 +39,34 @@ def read_document(path, *, body=None):
     except ImportError as error:
         raise Invalid("YAML needs PyYAML in the project venv; JSON is also supported") from error
 
+    sizes = {}
+
     class Loader(yaml.SafeLoader):
         # Workflow YAML uses true/false booleans and an ordinary "on" key.
         yaml_implicit_resolvers = {
             prefix: [item for item in resolvers if item[0] != "tag:yaml.org,2002:bool"]
             for prefix, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
         }
+
+        def compose_node(self, parent, index):
+            alias = max_yaml_size is not None and self.check_event(yaml.AliasEvent)
+            node = super().compose_node(parent, index)
+            if max_yaml_size is None:
+                return node
+            if alias:
+                if node not in sizes:
+                    raise Invalid("recursive workflow YAML alias")
+                return node
+            if isinstance(node, yaml.ScalarNode):
+                size = len(node.value)
+            elif isinstance(node, yaml.SequenceNode):
+                size = sum(sizes[item] for item in node.value)
+            else:
+                size = sum(sizes[key] + sizes[value] for key, value in node.value)
+            if size + 1 > max_yaml_size:
+                raise Invalid("expanded workflow YAML is too large")
+            sizes[node] = size + 1
+            return node
 
         def construct_mapping(self, node, deep=False):
             self.flatten_mapping(node)

@@ -267,7 +267,7 @@ export function progressCard(item, ctx) {
       failure.replaceChildren(notice(info.textContent, run.state === "failed"),
         el("div", {class: "actions"},
           run.state === "interrupted" ? button("再開", () => act("resume")) : null,
-          failed ? button("失敗したステップから再実行", () => rerun(failed)) : null,
+          failed && run.rerun_available !== false ? button("失敗したステップから再実行", () => rerun(failed)) : null,
           linkTo("runs", item.run_id, "ランボードで確認")));
     }
     ctx.updated(run);

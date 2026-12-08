@@ -93,7 +93,6 @@ docker compose up --build -d
 
 ### 2.3 Docker 版で知っておくこと
 
-- **固定版 Wasmtime と WASI 資産は Docker イメージに同梱されています。** 同梱のブログ記事ワークフローで使う補助プログラムの準備状況は、コンテナ内の `orch doctor` で `exec.l1` を確認してください。
 - **ポートは `127.0.0.1` にだけ出します。** 同じ LAN の他の機器からは見えません。スマートフォンから使うときは [remote-access.md](remote-access.md) の Tailscale の方法を使ってください。ポートを `0.0.0.0` に出す設定に変えないでください。
 - **データはボリュームに保存されます。** `docker compose down` でコンテナを消しても、チャットの履歴や成果物は残ります。
 - **CLI のログインはホストで行います。** 対応する [Docker オーバーレイ](docker.md#use-your-cli-login) を指定して起動し、CLI の認証ファイルを読み取り専用で共有します。
@@ -121,16 +120,13 @@ sudo apt install python3 python3-venv git
 
 ### 3.2 起動まで
 
-ホストに直接入れる場合は、固定版 Wasmtime をインストールし、同梱の WASI 資産を展開して検証します。
-
 ```sh
 # このリポジトリをダウンロードまたは clone し、そのルートで実行
 python3 -m venv .venv
 . .venv/bin/activate
 pip install "PyYAML>=6,<7"
 pip install --require-hashes -r third_party/wasm/requirements.txt
-python3 -I scripts/fetch_wasi_runtime.py
-python3 -I scripts/fetch_wasi_runtime.py --verify
+python3 scripts/fetch_wasi_runtime.py --verify
 (umask 077; cp -n config/orch.toml config/local.toml)
 ```
 
@@ -335,7 +331,7 @@ Cosmorin は「隔離をやめて動かす」「制限を緩める」という�
 |---|---|---|
 | `E_CAP_WRITER_NOT_READY` | 執筆の頭脳の CLI がない、またはログインしていない | [4.2](#42-cli-型の頭脳を使えるようにする)。または執筆の頭脳を切り替える（[brains.md](brains.md)） |
 | `E_CAP_LLM_LOCAL_MISSING` | ローカルの頭脳が未設定か、推論サーバーに届かない | [4.4](#44-ローカルの頭脳openai-互換の推論サーバー) |
-| `E_CAP_L1_PROBE_FAILED` | WASI の試験に失敗した | ホストに直接入れた場合は [3.2](#32-起動まで) の手順で固定版 Wasmtime と WASI 資産を確認する。Docker 版は `docker compose exec cosmorin orch doctor` の `exec.l1` に出る詳細を確認する |
+| `E_CAP_L1_PROBE_FAILED` | WASI の試験に失敗した | `python3 scripts/fetch_wasi_runtime.py --verify` を実行し、固定版 Wasmtime と資産を確認する |
 | `E_RESEARCH_NO_WEB` | 「Web で調べる」を選んだが、選んだ頭脳では検索できない | 資料の方式にする、推奨の構成にする、Codex CLI を用意する（[workflows/blog-article.md](workflows/blog-article.md)） |
 | `E_RESEARCH_NEEDS_MATERIALS` | 資料の方式なのに資料が 0 件 | 資料を添える（[workflows/blog-article.md](workflows/blog-article.md)） |
 | `E_ROUTE_UNSUPPORTED_OS` | Windows に直接、または WSL1 で起動した | WSL2 か Docker Desktop を使う |

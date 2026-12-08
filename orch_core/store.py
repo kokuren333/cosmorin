@@ -551,6 +551,9 @@ class Store:
                     return previous, False
             elif parent["state"] not in (*RUN_DONE, "interrupted"):
                 raise Invalid("rerun requires a finished or interrupted parent")
+            error = registry.Registry.rerun_error(db, parent["template_id"], parent["workflow_version"])
+            if error:
+                raise error
             spec = parse_json(parent["template_json"])
             workflow = Workflow(apply_style_assets(spec, config) if config is not None and not rework else spec)
             if rework:

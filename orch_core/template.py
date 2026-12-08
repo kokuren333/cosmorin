@@ -379,20 +379,27 @@ def apply_style_assets(spec, config):
     return spec
 
 
-def load_workflow(path, config, mode="normal", *, render_style=True, sources=None, capabilities=None, platform=False):
+def load_workflow(path, config, mode="normal", *, render_style=True, sources=None, capabilities=None,
+                  platform=False, upload=None):
     from . import platform as delegations
 
     extensions = registered_extensions(config)
     models = CLOUD_MODELS | {kind: extension.models for kind, extension in extensions.items()}
-    path = Path(path).resolve()
-    body = path.read_bytes().decode("utf-8")
-    raw = keys(read_document(path, body=body), "schema id title version description internal inputs artifact_types guards defaults nodes "
+    path = Path(path)
+    if upload is None:
+        path = path.resolve()
+        body = path.read_bytes().decode("utf-8")
+        root = path.parent
+        if sources is not None:
+            sources[path.name] = body
+    else:
+        body = upload
+        root = config.templates
+    raw = keys(read_document(path, body=body, max_yaml_size=4 * 1024 ** 2 if upload is not None else None), "schema id title version description internal inputs artifact_types guards defaults nodes "
                + " ".join(SECTIONS) + " delegation roles modules configurations", "workflow")
     name = raw.get("id")
     if isinstance(name, str) and not config.profile.workflow_enabled(name):
         raise Invalid("workflow is disabled by the profile")
-    if sources is not None:
-        sources[path.name] = body
     # Reject YAML-specific values, recursive aliases, and nonfinite numbers.
     try:
         encode(raw)
@@ -436,7 +443,7 @@ def load_workflow(path, config, mode="normal", *, render_style=True, sources=Non
         if "schema" in definition:
             if base != "json":
                 raise Invalid(f"{name}: schemas require a JSON artifact")
-            schema_path = resource(path.parent, definition["schema"], name)
+            schema_path = resource(root, definition["schema"], name)
             body = schema_path.read_bytes().decode("utf-8")
             if sources is not None:
                 sources[definition["schema"]] = body
@@ -498,7 +505,7 @@ def load_workflow(path, config, mode="normal", *, render_style=True, sources=Non
         raise Invalid("nodes: expected a nonempty list")
     nodes = {}
     for item in items:
-        node = normalize_node(mapping(item, "node"), inputs, artifacts, config, path.parent,
+        node = normalize_node(mapping(item, "node"), inputs, artifacts, config, root,
                               timeout, retries, sources, capabilities, models=models)
         if node["id"] in nodes:
             raise Invalid(f"duplicate node {node['id']}")
@@ -523,7 +530,7 @@ def load_workflow(path, config, mode="normal", *, render_style=True, sources=Non
         node = nodes[target]
         inserted = normalize_node({"id": gate, "kind": "human-approval", "optional": node.get("optional", False)},
                                   inputs, artifacts, config,
-                                  path.parent, timeout, retries, models=models)
+                                  root, timeout, retries, models=models)
         # Preserve the target's original prerequisites and conditional behavior.
         inserted["after"] = check_edges(node, nodes, inputs, artifacts, extensions)
         inserted["when"] = node["when"]
